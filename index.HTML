@@ -1,0 +1,399 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <title>Tate: Michilandia (Prototipo Metroidvania)</title>
+  <script src="https://cdn.jsdelivr.net/npm/phaser@3.80.1/dist/phaser.min.js"></script>
+  <style>
+    body {
+      margin: 0;
+      background: #0b0e14;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      height: 100vh;
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      overflow: hidden;
+    }
+    canvas {
+      border: 3px solid #2d3748;
+      border-radius: 10px;
+      box-shadow: 0 0 35px rgba(99, 179, 237, 0.25);
+    }
+  </style>
+</head>
+<body>
+<script>
+const config = {
+  type: Phaser.AUTO,
+  width: 960,
+  height: 540,
+  backgroundColor: '#1a202c',
+  physics: {
+    default: 'arcade',
+    arcade: {
+      gravity: { y: 1250 },
+      debug: false
+    }
+  },
+  scene: { preload, create, update }
+};
+
+new Phaser.Game(config);
+
+// Variables globales de estado
+let tate, cursors, keyEspada, keyJuzgado, keyInteractuar;
+let plataformas, guardia, miauceroItem, yunque, portalAbismo;
+let mirandoDerecha = true;
+let puedeAtacar = true;
+let cooldownJuzgado = false;
+
+// Estado de progresión de Tate
+const estadoTate = {
+  vida: 100,
+  vidaMax: 100,
+  nivelEspada: 0, // 0 = Oxidada (daño 8), 1 = Afilada con Miaucero (daño 25)
+  tieneMiaucero: false,
+  tieneJuzgado: true // Lo activamos aquí para que pruebes cómo humilla al guardia
+};
+
+let guardiaDeprimido = false;
+let guardiaVida = 80;
+let hudTexto, dialogoTexto, barraJuzgado, spriteEspada;
+
+function preload() {
+  const g = this.make.graphics({ add: false });
+
+  // 1. Sprite de Tate (Gato negro)
+  g.fillStyle(0x171923);
+  g.fillRoundedRect(6, 10, 28, 30, 6);
+  // Orejas puntiagudas
+  g.fillTriangle(7, 12, 12, 2, 18, 12);
+  g.fillTriangle(22, 12, 28, 2, 33, 12);
+  // Ojos amarillos penetrantes (ideales para Juzgar)
+  g.fillStyle(0xf6e05e);
+  g.fillRect(12, 19, 5, 4);
+  g.fillRect(23, 19, 5, 4);
+  // Cola
+  g.fillStyle(0x171923);
+  g.fillRect(0, 24, 7, 5);
+  g.generateTexture('tate', 40, 40);
+  g.clear();
+
+  // 2. Suelo de Michilandia (pasto azulado nocturno estilo Hollow Knight)
+  g.fillStyle(0x319795);
+  g.fillRect(0, 0, 200, 32);
+  g.fillStyle(0x234e52);
+  g.fillRect(0, 8, 200, 24);
+  g.generateTexture('suelo', 200, 32);
+  g.clear();
+
+  // 3. Guardia del Abismo (Gato soldado grandote)
+  g.fillStyle(0x4a5568);
+  g.fillRoundedRect(4, 6, 48, 54, 10);
+  g.fillTriangle(8, 8, 16, 0, 24, 8);
+  g.fillTriangle(32, 8, 40, 0, 48, 8);
+  // Casco y ojos rojos
+  g.fillStyle(0xe53e3e);
+  g.fillRect(16, 22, 8, 5);
+  g.fillRect(32, 22, 8, 5);
+  g.generateTexture('guardia', 56, 60);
+  g.clear();
+
+  // 4. Fragmento de Miaucero (mineral brillante)
+  g.fillStyle(0x63b3ed);
+  g.fillTriangle(12, 0, 24, 14, 12, 28);
+  g.fillTriangle(12, 0, 0, 14, 12, 28);
+  g.fillStyle(0xebf8ff);
+  g.fillCircle(12, 14, 4);
+  g.generateTexture('miaucero', 24, 28);
+  g.clear();
+
+  // 5. Yunque de Herrería Miau
+  g.fillStyle(0x718096);
+  g.fillRect(4, 8, 36, 12);
+  g.fillRect(12, 20, 20, 12);
+  g.generateTexture('yunque', 44, 32);
+  g.clear();
+
+  // 6. Portal al Abismo del Miau
+  g.fillStyle(0x553c9a);
+  g.fillRoundedRect(0, 0, 48, 84, 24);
+  g.fillStyle(0x0b0e14);
+  g.fillRoundedRect(8, 8, 32, 68, 16);
+  g.generateTexture('portal', 48, 84);
+  g.destroy();
+}
+
+function create() {
+  // Mundo más ancho que la pantalla (cámara estilo Metroidvania)
+  this.physics.world.setBounds(0, 0, 2200, 540);
+  this.cameras.main.setBounds(0, 0, 2200, 540);
+
+  // Fondo decorativo (luna y siluetas de Michilandia)
+  this.add.circle(320, 110, 48, 0xedf2f7, 0.15).setScrollFactor(0.2);
+  this.add.text(120, 160, 'MICHILANDIA', {
+    fontSize: '42px',
+    fontStyle: 'bold',
+    fill: '#2d3748'
+  }).setScrollFactor(0.5);
+
+  // Plataformas y terreno
+  plataformas = this.physics.add.staticGroup();
+  for (let x = 100; x <= 2100; x += 200) {
+    plataformas.create(x, 524, 'suelo');
+  }
+
+  // Plataformas bajas explorables
+  plataformas.create(540, 410, 'suelo').setScale(0.9, 1).refreshBody();
+  plataformas.create(820, 310, 'suelo').setScale(0.8, 1).refreshBody();
+
+  // Plataforma MUY ALTA (requiere Doble Salto más adelante en la aventura)
+  plataformas.create(420, 175, 'suelo').setScale(0.7, 1).refreshBody();
+  this.add.text(335, 135, '??? (Muy alto: requiere Doble Salto)', {
+    fontSize: '12px',
+    fill: '#63b3ed'
+  });
+
+  // Mineral Miaucero oculto en la plataforma media
+  miauceroItem = this.physics.add.sprite(820, 265, 'miaucero');
+  miauceroItem.body.allowGravity = false;
+  this.tweens.add({
+    targets: miauceroItem,
+    y: 255,
+    duration: 900,
+    yoyo: true,
+    repeat: -1
+  });
+
+  // Yunque para quitarle el óxido a la Espada Miau
+  yunque = this.physics.add.staticSprite(1150, 492, 'yunque');
+  this.add.text(1080, 442, 'Yunque Miau [E]', { fontSize: '13px', fill: '#cbd5e0' });
+
+  // Portal al Abismo del Miau al final de Michilandia
+  portalAbismo = this.physics.add.staticSprite(2060, 466, 'portal');
+  this.add.text(1995, 395, 'AL ABISMO DEL MIAU', {
+    fontSize: '13px',
+    fontStyle: 'bold',
+    fill: '#b794f4'
+  });
+
+  // Guardia que bloquea el paso al Abismo
+  guardia = this.physics.add.sprite(1780, 470, 'guardia');
+  guardia.setCollideWorldBounds(true);
+  guardia.setImmovable(true);
+
+  // Jugador: Tate
+  tate = this.physics.add.sprite(140, 460, 'tate');
+  tate.setCollideWorldBounds(true);
+  this.cameras.main.startFollow(tate, true, 0.08, 0.08);
+
+  // Visual de la Espada Miau (empieza marrón oxidada)
+  spriteEspada = this.add.rectangle(tate.x + 24, tate.y, 28, 6, 0x9c4221);
+  spriteEspada.setVisible(false);
+
+  // Colisiones
+  this.physics.add.collider(tate, plataformas);
+  this.physics.add.collider(guardia, plataformas);
+  this.physics.add.collider(tate, guardia, () => {
+    if (!guardiaDeprimido && guardia.active) {
+      // El guardia empuja a Tate si intenta pasar sin derrotarlo o juzgarlo
+      tate.setVelocity(-320, -220);
+      mostrarDialogo('Guardia: "¡Nadie baja al Abismo sin permiso!" (Usa JUZGADO [C] o tu espada [Z])');
+    }
+  });
+
+  // Recoger fragmento de Miaucero
+  this.physics.add.overlap(tate, miauceroItem, () => {
+    miauceroItem.destroy();
+    estadoTate.tieneMiaucero = true;
+    actualizarHUD();
+    mostrarDialogo('¡Encontraste MIAUCERO puro! Llévalo al Yunque Miau [E] para afilar tu espada.');
+  });
+
+  // Entrar al portal si ya quitaste al guardia
+  this.physics.add.overlap(tate, portalAbismo, () => {
+    if (!guardia.active || guardiaDeprimido) {
+      mostrarDialogo('¡Camino despejado! Listo para descender al ABISMO DEL MIAU.');
+    }
+  });
+
+  // Controles
+  cursors = this.input.keyboard.createCursorKeys();
+  keyEspada = this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.Z);
+  keyJuzgado = this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.C);
+  keyInteractuar = this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.E);
+
+  // HUD fijo en pantalla
+  hudTexto = this.add.text(16, 14, '', {
+    fontSize: '15px',
+    fill: '#edf2f7',
+    fontStyle: 'bold'
+  }).setScrollFactor(0);
+
+  this.add.text(16, 40, 'Mover: Flechas | Saltar: Arriba | Espada Miau: [Z] | Habilidad JUZGADO: [C] | Usar Yunque: [E]', {
+    fontSize: '13px',
+    fill: '#a0aec0'
+  }).setScrollFactor(0);
+
+  // Caja de historia / diálogos abajo
+  const cajaDialogo = this.add.rectangle(480, 505, 920, 44, 0x0b0e14, 0.85).setScrollFactor(0);
+  cajaDialogo.setStrokeStyle(1, 0x4a5568);
+  dialogoTexto = this.add.text(480, 505, 'Tate despierta en Michilandia tras soñar con Blanco... "Debo bajar al Abismo y subir al Cielo por él."', {
+    fontSize: '14px',
+    fill: '#f6e05e'
+  }).setOrigin(0.5).setScrollFactor(0);
+
+  actualizarHUD();
+}
+
+function update() {
+  // Movimiento horizontal
+  if (cursors.left.isDown) {
+    tate.setVelocityX(-260);
+    mirandoDerecha = false;
+    tate.setFlipX(true);
+  } else if (cursors.right.isDown) {
+    tate.setVelocityX(260);
+    mirandoDerecha = true;
+    tate.setFlipX(false);
+  } else {
+    tate.setVelocityX(0);
+  }
+
+  // Salto con sensación responsiva
+  if (Phaser.Input.Keyboard.JustDown(cursors.up) && tate.body.touching.down) {
+    tate.setVelocityY(-530);
+    this.tweens.add({
+      targets: tate,
+      scaleX: 0.8,
+      scaleY: 1.22,
+      duration: 100,
+      yoyo: true
+    });
+  }
+
+  // Gravedad extra al caer
+  tate.body.setGravityY(tate.body.velocity.y > 0 ? 450 : 0);
+
+  // Posición de la Espada Miau durante el ataque
+  spriteEspada.x = tate.x + (mirandoDerecha ? 26 : -26);
+  spriteEspada.y = tate.y + 4;
+
+  // Ataque con Espada Miau [Z]
+  if (Phaser.Input.Keyboard.JustDown(keyEspada) && puedeAtacar) {
+    atacarConEspada(this);
+  }
+
+  // Habilidad JUZGADO [C]
+  if (Phaser.Input.Keyboard.JustDown(keyJuzgado) && !cooldownJuzgado) {
+    usarJuzgado(this);
+  }
+
+  // Interactuar con el Yunque Miau [E]
+  if (Phaser.Input.Keyboard.JustDown(keyInteractuar)) {
+    const distYunque = Phaser.Math.Distance.Between(tate.x, tate.y, yunque.x, yunque.y);
+    if (distYunque < 75) {
+      if (estadoTate.nivelEspada === 0 && estadoTate.tieneMiaucero) {
+        estadoTate.nivelEspada = 1;
+        spriteEspada.fillColor = 0x63b3ed; // Brillo azul de Miaucero
+        actualizarHUD();
+        mostrarDialogo('¡CLANK! Quitaste el óxido. La Espada Miau ahora brilla con filo de Miaucero (Daño: 25).');
+      } else if (estadoTate.nivelEspada === 0) {
+        mostrarDialogo('Yunque Miau: "Tu Espada Miau está muy oxidada. Busca un cristal de Miaucero por aquí."');
+      } else {
+        mostrarDialogo('Tu Espada Miau ya está afilada por ahora.');
+      }
+    }
+  }
+}
+
+function atacarConEspada(scene) {
+  puedeAtacar = false;
+  spriteEspada.setVisible(true);
+
+  const dano = estadoTate.nivelEspada === 0 ? 8 : 25;
+  const distGuardia = Phaser.Math.Distance.Between(spriteEspada.x, spriteEspada.y, guardia.x, guardia.y);
+
+  if (guardia.active && distGuardia < 65) {
+    guardiaVida -= dano;
+    guardia.setTint(0xffffff);
+    scene.time.delayedCall(90, () => { if (guardia.active) guardia.clearTint(); });
+
+    if (estadoTate.nivelEspada === 0) {
+      mostrarDialogo(`¡CLINK! La espada oxidada apenas rasguña (${dano} de daño). ¡Prueba JUZGADO [C] o afílala!`);
+    } else {
+      mostrarDialogo(`¡TAJO DE MIAUCERO! Golpe crítico de ${dano} de daño.`);
+    }
+
+    if (guardiaVida <= 0) {
+      guardia.destroy();
+      mostrarDialogo('¡El Guardia cayó! El camino al Abismo del Miau está abierto.');
+    }
+  }
+
+  scene.time.delayedCall(160, () => {
+    spriteEspada.setVisible(false);
+    puedeAtacar = true;
+  });
+}
+
+function usarJuzgado(scene) {
+  cooldownJuzgado = true;
+
+  // Onda visual de mirada gatuna juzgadora
+  const mirada = scene.add.circle(tate.x + (mirandoDerecha ? 35 : -35), tate.y - 4, 10, 0xf6e05e, 0.8);
+  scene.tweens.add({
+    targets: mirada,
+    scaleX: 7,
+    scaleY: 3.5,
+    alpha: 0,
+    duration: 450,
+    onComplete: () => mirada.destroy()
+  });
+
+  const distGuardia = Phaser.Math.Distance.Between(tate.x, tate.y, guardia.x, guardia.y);
+  const mirandoAlGuardia = (mirandoDerecha && guardia.x > tate.x) || (!mirandoDerecha && guardia.x < tate.x);
+
+  if (guardia.active && distGuardia < 240 && mirandoAlGuardia) {
+    guardiaDeprimido = true;
+    guardia.setTint(0x718096);
+    guardia.setScale(1, 0.82); // Se encoge de pura vergüenza y depresión
+
+    const nubeTriste = scene.add.text(guardia.x, guardia.y - 52, '☁️ Me juzgó un gato... qué hago con mi vida', {
+      fontSize: '12px',
+      fill: '#cbd5e0',
+      backgroundColor: '#1a202c'
+    }).setOrigin(0.5);
+
+    // El guardia se hace a un lado rendido
+    scene.tweens.add({
+      targets: [guardia, nubeTriste],
+      y: '-=45',
+      alpha: 0.55,
+      duration: 700
+    });
+
+    mostrarDialogo('¡JUZGADO exitoso! El guardia se sintió impotente y deprimido bajo la mirada de un General Miau.');
+  } else {
+    mostrarDialogo('Tate lanza su mirada de JUZGADO... pero no hay nadie frente a él.');
+  }
+
+  scene.time.delayedCall(1400, () => {
+    cooldownJuzgado = false;
+  });
+}
+
+function actualizarHUD() {
+  const estadoArma = estadoTate.nivelEspada === 0 ? 'Oxidada (Daño: 8)' : 'Filo de Miaucero (Daño: 25)';
+  hudTexto.setText(
+    `TATE  |  Espada Miau: ${estadoArma}  |  Miaucero: ${estadoTate.tieneMiaucero ? '1' : '0'}  |  Arte: JUZGADO [C]`
+  );
+}
+
+function mostrarDialogo(mensaje) {
+  dialogoTexto.setText(mensaje);
+}
+</script>
+</body>
+</html>
