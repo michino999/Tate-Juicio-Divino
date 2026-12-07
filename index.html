@@ -260,10 +260,9 @@ function update() {
   } else {
     tate.setVelocityX(0);
   }
-
-  // Salto con sensación responsiva
+// Salto con altura ajustada (~160px de alcance)
   if (Phaser.Input.Keyboard.JustDown(cursors.up) && tate.body.touching.down) {
-    tate.setVelocityY(-530);
+    tate.setVelocityY(-635); // Antes estaba en -530
     this.tweens.add({
       targets: tate,
       scaleX: 0.8,
