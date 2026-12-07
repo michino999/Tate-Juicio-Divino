@@ -7,7 +7,7 @@
   <style>
     body {
       margin: 0;
-      background: #07090d;
+      background: #050608;
       display: flex;
       justify-content: center;
       align-items: center;
@@ -16,150 +16,119 @@
       overflow: hidden;
     }
     canvas {
-      border: 3px solid #2d3748;
-      border-radius: 10px;
-      box-shadow: 0 0 35px rgba(128, 90, 213, 0.3);
+      border: 3px solid #1a1e29;
+      border-radius: 8px;
+      box-shadow: 0 0 45px rgba(128, 90, 213, 0.15);
     }
   </style>
 </head>
 <body>
 <script>
+// Estado de la partida para Tate
 const estadoTate = {
   vida: 100,
   vidaMax: 100,
-  alma: 0, // Se carga al golpear enemigos; pulsar [A] cura vida
-  nivelEspada: 0, // 0 = Oxidada (daño 10), 1 = Filo de Miaucero (daño 28)
+  alma: 0,
+  nivelEspada: 0, // 0 = Oxidada, 1 = Filo de Miaucero
   tieneMiaucero: false,
-  sellosAbismo: 0, // Necesitas 3 para abrir el portal al Abismo
+  sellosAbismo: 0,
   tieneJuzgado: true,
   tieneDobleSalto: false
 };
 
-function generarTexturasBase(scene) {
-  if (scene.textures.exists('tate')) return;
-  const g = scene.make.graphics({ add: false });
-
-  // Tate
-  g.fillStyle(0x171923);
-  g.fillRoundedRect(6, 10, 28, 30, 6);
-  g.fillTriangle(7, 12, 12, 2, 18, 12);
-  g.fillTriangle(22, 12, 28, 2, 33, 12);
-  g.fillStyle(0xf6e05e);
-  g.fillRect(12, 19, 5, 4);
-  g.fillRect(23, 19, 5, 4);
-  g.fillStyle(0x171923);
-  g.fillRect(0, 24, 7, 5);
-  g.generateTexture('tate', 40, 40);
-  g.clear();
-
-  // Suelo Michilandia
-  g.fillStyle(0x319795);
-  g.fillRect(0, 0, 200, 32);
-  g.fillStyle(0x234e52);
-  g.fillRect(0, 8, 200, 24);
-  g.generateTexture('sueloMichi', 200, 32);
-  g.clear();
-
-  // Suelo Abismo
-  g.fillStyle(0x44337a);
-  g.fillRect(0, 0, 200, 32);
-  g.fillStyle(0x1a1333);
-  g.fillRect(0, 8, 200, 24);
-  g.generateTexture('sueloAbismo', 200, 32);
-  g.clear();
-
-  // Espinas peligrosas
-  g.fillStyle(0xe53e3e);
-  for (let x = 0; x < 120; x += 20) {
-    g.fillTriangle(x, 24, x + 10, 0, x + 20, 24);
+// ==========================================
+// PANTALLA DE INICIO (El Mapa Antiguo)
+// ==========================================
+class PantallaInicio extends Phaser.Scene {
+  constructor() {
+    super('PantallaInicio');
   }
-  g.generateTexture('espinas', 120, 24);
-  g.clear();
 
-  // Sello del Abismo (llave antigua)
-  g.fillStyle(0xd69e2e);
-  g.fillCircle(14, 14, 13);
-  g.fillStyle(0x805ad5);
-  g.fillCircle(14, 14, 6);
-  g.generateTexture('sello', 28, 28);
-  g.clear();
+  preload() {
+    // Usamos el mapa que sugeriste como fondo del inicio
+    this.load.image('mapaFondo', 'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?auto=format&fit=crop&w=960&q=80'); // Fallback atmosférico
+  }
 
-  // Enemigo Patrullero / Cuervo Sombra
-  g.fillStyle(0x2d3748);
-  g.fillRoundedRect(2, 6, 40, 32, 10);
-  g.fillStyle(0xf56565);
-  g.fillCircle(14, 20, 4);
-  g.fillCircle(30, 20, 4);
-  g.generateTexture('enemigo', 44, 40);
-  g.clear();
+  create() {
+    this.cameras.main.fadeIn(1000, 0, 0, 0);
 
-  // Capitán de la Guardia (Mini-jefe)
-  g.fillStyle(0x4a5568);
-  g.fillRoundedRect(4, 6, 56, 62, 10);
-  g.fillTriangle(10, 8, 18, 0, 26, 8);
-  g.fillTriangle(38, 8, 46, 0, 54, 8);
-  g.fillStyle(0xf6ad55);
-  g.fillRect(14, 4, 36, 6);
-  g.fillStyle(0xe53e3e);
-  g.fillRect(18, 24, 9, 6);
-  g.fillRect(37, 24, 9, 6);
-  g.generateTexture('capitan', 64, 68);
-  g.clear();
+    // Fondo oscuro con el mapa histórico
+    let bg = this.add.image(480, 270, 'mapaFondo');
+    bg.setDisplaySize(960, 540);
+    bg.setTint(0x2a2a3a); // Tinte nocturno medieval
 
-  // Sombra del Abismo
-  g.fillStyle(0x2d1b4e);
-  g.fillRoundedRect(4, 8, 36, 36, 14);
-  g.fillStyle(0xd6bcfa);
-  g.fillCircle(15, 22, 4);
-  g.fillCircle(29, 22, 4);
-  g.generateTexture('sombra', 44, 44);
-  g.clear();
+    // Superposición de título con el mapa
+    this.add.rectangle(480, 270, 960, 540, 0x07090e, 0.55);
 
-  // Puerta del Juicio
-  g.fillStyle(0x322659);
-  g.fillRect(0, 0, 36, 170);
-  g.lineStyle(3, 0xf6e05e);
-  g.strokeRect(2, 2, 32, 166);
-  g.fillStyle(0xf6e05e);
-  g.fillCircle(18, 85, 8);
-  g.generateTexture('puertaJuicio', 36, 170);
-  g.clear();
+    // Marco de piedra
+    let marco = this.add.graphics();
+    marco.lineStyle(6, 0x1a202c, 0.85);
+    marco.strokeRect(12, 12, 936, 516);
 
-  // Miaucero
-  g.fillStyle(0x63b3ed);
-  g.fillTriangle(12, 0, 24, 14, 12, 28);
-  g.fillTriangle(12, 0, 0, 14, 12, 28);
-  g.fillStyle(0xebf8ff);
-  g.fillCircle(12, 14, 4);
-  g.generateTexture('miaucero', 24, 28);
-  g.clear();
+    // Título con estilo tipográfico de Hollow Knight
+    this.add.text(480, 140, 'TATE', {
+      fontSize: '76px',
+      fontStyle: 'bold',
+      fill: '#e2e8f0',
+      letterSpacing: 8
+    }).setOrigin(0.5);
 
-  // Orbe Doble Salto
-  g.fillStyle(0x805ad5);
-  g.fillCircle(16, 16, 16);
-  g.fillStyle(0x63b3ed);
-  g.fillCircle(16, 16, 9);
-  g.generateTexture('orbeSalto', 32, 32);
-  g.clear();
+    this.add.text(480, 205, '— JUICIO DIVINO —', {
+      fontSize: '22px',
+      fontStyle: 'bold',
+      fill: '#a0aec0',
+      letterSpacing: 10
+    }).setOrigin(0.5);
 
-  // Yunque
-  g.fillStyle(0x718096);
-  g.fillRect(4, 8, 36, 12);
-  g.fillRect(12, 20, 20, 12);
-  g.generateTexture('yunque', 44, 32);
-  g.clear();
+    this.add.text(480, 240, 'EL REINO DEL EXILIO', {
+      fontSize: '11px',
+      fill: '#718096',
+      letterSpacing: 4
+    }).setOrigin(0.5);
 
-  // Portal
-  g.fillStyle(0x6b46c1);
-  g.fillRoundedRect(0, 0, 52, 92, 24);
-  g.fillStyle(0x07090d);
-  g.fillRoundedRect(8, 8, 36, 76, 16);
-  g.generateTexture('portal', 52, 92);
-  g.destroy();
+    // Botón Jugar
+    let btnJugar = this.add.rectangle(480, 365, 230, 48, 0x1a202c, 0.85)
+      .setInteractive({ useHandCursor: true })
+      .setStrokeStyle(1.5, 0x4a5568);
+
+    let txtJugar = this.add.text(480, 365, 'COMENZAR AVENTURA', {
+      fontSize: '14px',
+      fontStyle: 'bold',
+      fill: '#e2e8f0',
+      letterSpacing: 2
+    }).setOrigin(0.5);
+
+    // Leyenda del mapa visible abajo
+    this.add.text(480, 470, 'Inspirado en el mapa del Antiguo Reino. Desciende al Abismo del Miau...', {
+      fontSize: '12px',
+      fontStyle: 'italic',
+      fill: '#718096'
+    }).setOrigin(0.5);
+
+    // Efectos de interacción en el menú
+    btnJugar.on('pointerover', () => {
+      btnJugar.setFillStyle(0x2d3748);
+      btnJugar.setStrokeStyle(2, 0x9f7aea);
+      txtJugar.setFill('#e9d8fd');
+    });
+
+    btnJugar.on('pointerout', () => {
+      btnJugar.setFillStyle(0x1a202c);
+      btnJugar.setStrokeStyle(1.5, 0x4a5568);
+      txtJugar.setFill('#e2e8f0');
+    });
+
+    btnJugar.on('pointerdown', () => {
+      this.cameras.main.fadeOut(800, 7, 9, 14);
+      this.cameras.main.once('camerafadeoutcomplete', () => {
+        this.scene.start('MichilandiaScene');
+      });
+    });
+  }
 }
 
 // ==========================================
-// ESCENA 1: MICHILANDIA (RUTA EXIGENTE)
+// ESCENA 1: MICHILANDIA (La misma ruta que el mapa)
 // ==========================================
 class MichilandiaScene extends Phaser.Scene {
   constructor() {
@@ -179,28 +148,24 @@ class MichilandiaScene extends Phaser.Scene {
     this.saltosRestantes = estadoTate.tieneDobleSalto ? 2 : 1;
     this.ultimoPuntoSeguro = { x: 140, y: 460 };
 
-    this.cameras.main.fadeIn(500, 0, 0, 0);
+    this.cameras.main.fadeIn(600, 0, 0, 0);
     this.physics.world.setBounds(0, 0, 3600, 560);
     this.cameras.main.setBounds(0, 0, 3600, 560);
-    this.cameras.main.setBackgroundColor('#131822');
+    this.cameras.main.setBackgroundColor('#0b0d13');
 
-    this.add.circle(360, 110, 52, 0xedf2f7, 0.14).setScrollFactor(0.2);
-    this.add.text(120, 150, 'MICHILANDIA — SENDERO DEL EXILIO', {
-      fontSize: '34px',
+    // Título ambiental del mapa
+    this.add.text(120, 150, 'MICHILANDIA — LAS RUINAS DE LA SUPERFICIE', {
+      fontSize: '32px',
       fontStyle: 'bold',
-      fill: '#232c3d'
+      fill: '#1a2233'
     }).setScrollFactor(0.45);
 
-    // Suelo principal con fosos de espinas (hay que saltar con precisión)
     this.plataformas = this.physics.add.staticGroup();
     const tramosSuelo = [
-      100, 300, 500, // Inicio seguro
-      // Foso 1 en x = 600..720
-      820, 1020, 1220, // Zona media
-      // Foso 2 en x = 1320..1460
-      1560, 1760, 1960, 2160, // Zona del Yunque y descenso
-      // Foso 3 en x = 2260..2420
-      2520, 2720, 2920, 3120, 3320, 3500 // Antesala del Capitán y el Portal
+      100, 300, 500,
+      820, 1020, 1220,
+      1560, 1760, 1960, 2160,
+      2520, 2720, 2920, 3120, 3320, 3500
     ];
     tramosSuelo.forEach(x => this.plataformas.create(x, 544, 'sueloMichi'));
 
@@ -210,22 +175,18 @@ class MichilandiaScene extends Phaser.Scene {
     this.espinas.create(1390, 548, 'espinas').setScale(1.15, 1).refreshBody();
     this.espinas.create(2340, 548, 'espinas').setScale(1.3, 1).refreshBody();
 
-    // --- RUTA 1: LAS RUINAS ALTAS (Sello 1 + Miaucero) ---
+    // Plataformas elevadas
     this.plataformas.create(460, 420, 'sueloMichi').setScale(0.75, 1).refreshBody();
     this.plataformas.create(720, 320, 'sueloMichi').setScale(0.7, 1).refreshBody();
     this.plataformas.create(1020, 230, 'sueloMichi').setScale(0.85, 1).refreshBody();
     this.plataformas.create(1320, 165, 'sueloMichi').setScale(0.7, 1).refreshBody();
 
-    // --- RUTA 2: PUENTES SOBRE LOS FOSOS (Sello 2) ---
+    // Rutas con espinas
     this.plataformas.create(1860, 415, 'sueloMichi').setScale(0.75, 1).refreshBody();
     this.plataformas.create(2140, 315, 'sueloMichi').setScale(0.75, 1).refreshBody();
     this.plataformas.create(2380, 230, 'sueloMichi').setScale(0.65, 1).refreshBody();
 
-    // --- RUTA 3: MIRADOR SECRETO (Requiere Doble Salto del Abismo) ---
-    this.plataformas.create(280, 160, 'sueloMichi').setScale(0.65, 1).refreshBody();
-    this.add.text(215, 122, '??? (Solo con Doble Salto)', { fontSize: '12px', fill: '#63b3ed' });
-
-    // Cristal de Miaucero (escondido tras el salto difícil de las Ruinas Altas)
+    // Cristal de Miaucero
     this.miauceroItem = this.physics.add.sprite(1320, 120, 'miaucero');
     this.miauceroItem.body.allowGravity = false;
     this.tweens.add({ targets: this.miauceroItem, y: 112, duration: 850, yoyo: true, repeat: -1 });
@@ -234,38 +195,37 @@ class MichilandiaScene extends Phaser.Scene {
     this.yunque = this.physics.add.staticSprite(1720, 512, 'yunque');
     this.add.text(1655, 464, 'Yunque Miau [E]', { fontSize: '13px', fill: '#cbd5e0' });
 
-    // --- LOS 3 SELLOS DEL ABISMO ---
+    // Sellos del Abismo
     this.sellos = this.physics.add.group({ allowGravity: false });
-    const s1 = this.sellos.create(1020, 185, 'sello'); // Sello 1: Ruinas Altas
-    const s2 = this.sellos.create(2380, 185, 'sello'); // Sello 2: Sobre el Foso 3
-    const s3 = this.sellos.create(3220, 495, 'sello'); // Sello 3: Custodiado por el Capitán
+    const s1 = this.sellos.create(1020, 185, 'sello');
+    const s2 = this.sellos.create(2380, 185, 'sello');
+    const s3 = this.sellos.create(3220, 495, 'sello');
     this.tweens.add({ targets: [s1, s2, s3], y: '-=8', duration: 900, yoyo: true, repeat: -1 });
 
-    // --- ENEMIGOS PATRULLANDO ---
+    // Enemigos
     this.enemigos = this.physics.add.group();
     this.crearEnemigo(960, 485, 820, 1180, 45);
     this.crearEnemigo(1020, 180, 950, 1090, 45);
     this.crearEnemigo(2020, 485, 1850, 2180, 55);
     this.crearEnemigo(2680, 485, 2520, 2860, 55);
 
-    // --- MINI-JEFE: CAPITÁN DE LA GUARDIA ---
+    // Capitán de la Guardia (Protege el portal al Abismo)
     this.capitan = this.physics.add.sprite(3060, 475, 'capitan');
     this.capitan.setCollideWorldBounds(true);
     this.capitan.vida = 140;
     this.capitan.deprimido = false;
-    this.capitan.velocidadBase = -145;
-    this.capitan.setVelocityX(this.capitan.velocidadBase);
+    this.capitan.setVelocityX(-145);
 
-    // Portal sellado al Abismo del Miau
+    // Portal al Abismo del Miau
     this.portalAbismo = this.physics.add.staticSprite(3480, 482, 'portal');
-    this.textoPortal = this.add.text(3470, 405, 'PORTAL SELLADO\n(0/3 Sellos)', {
+    this.textoPortal = this.add.text(3470, 405, 'AL ABISMO\n(0/3 Sellos)', {
       fontSize: '13px',
       fontStyle: 'bold',
       fill: '#f6ad55',
       align: 'center'
     }).setOrigin(0.5);
 
-    // Jugador: Tate
+    // Tate
     this.tate = this.physics.add.sprite(140, 460, 'tate');
     this.tate.setCollideWorldBounds(true);
     this.cameras.main.startFollow(this.tate, true, 0.08, 0.08);
@@ -277,7 +237,6 @@ class MichilandiaScene extends Phaser.Scene {
     this.physics.add.collider(this.tate, this.plataformas, () => {
       if (this.tate.body.touching.down) {
         this.saltosRestantes = estadoTate.tieneDobleSalto ? 2 : 1;
-        // Guardar punto seguro si está en el suelo principal lejos de bordes
         if (this.tate.y > 480) {
           this.ultimoPuntoSeguro = { x: this.tate.x, y: this.tate.y - 10 };
         }
@@ -286,10 +245,7 @@ class MichilandiaScene extends Phaser.Scene {
     this.physics.add.collider(this.enemigos, this.plataformas);
     this.physics.add.collider(this.capitan, this.plataformas);
 
-    // Daño por espinas o caer al vacío
     this.physics.add.overlap(this.tate, this.espinas, () => this.recibirDano(20, true));
-
-    // Daño por enemigos
     this.physics.add.overlap(this.tate, this.enemigos, (tate, enemigo) => {
       if (enemigo.active) this.recibirDano(15, false, enemigo.x);
     });
@@ -299,7 +255,6 @@ class MichilandiaScene extends Phaser.Scene {
       }
     });
 
-    // Recoger Miaucero
     this.physics.add.overlap(this.tate, this.miauceroItem, () => {
       this.miauceroItem.destroy();
       estadoTate.tieneMiaucero = true;
@@ -307,51 +262,47 @@ class MichilandiaScene extends Phaser.Scene {
       this.mostrarDialogo('¡Encontraste MIAUCERO en lo alto de las ruinas! Úsalo en el Yunque Miau [E].');
     });
 
-    // Recoger Sellos del Abismo
     this.physics.add.overlap(this.tate, this.sellos, (tate, sello) => {
       sello.destroy();
       estadoTate.sellosAbismo++;
       this.actualizarHUD();
       if (estadoTate.sellosAbismo < 3) {
-        this.mostrarDialogo(`¡Sello del Abismo obtenido (${estadoTate.sellosAbismo}/3)! Sigue explorando Michilandia.`);
+        this.mostrarDialogo(`¡Sello del Abismo obtenido (${estadoTate.sellosAbismo}/3)! Sigue explorando las ruinas.`);
       } else {
         this.textoPortal.setText('PORTAL ABIERTO\n(3/3 Sellos)');
         this.textoPortal.setFill('#b794f4');
-        this.mostrarDialogo('¡Reuniste los 3 Sellos del Abismo! El sello del portal en el extremo este se ha roto.');
+        this.mostrarDialogo('¡Reuniste los 3 Sellos! El portal que desciende al Abismo se ha roto.');
       }
     });
 
-    // Cruzar al Abismo del Miau
     this.physics.add.overlap(this.tate, this.portalAbismo, () => {
       if (estadoTate.sellosAbismo >= 3 && !this.cambiandoEscena) {
         this.cambiandoEscena = true;
-        this.mostrarDialogo('Los 3 sellos resuenan... Descendiendo por fin a EL ABISMO DEL MIAU.');
-        this.cameras.main.fadeOut(800, 0, 0, 0);
+        this.mostrarDialogo('Los 3 sellos resuenan... descendiendo al ABISMO DE LAS SOMBRAS.');
+        this.cameras.main.fadeOut(800, 5, 5, 8);
         this.cameras.main.once('camerafadeoutcomplete', () => {
           this.scene.start('AbismoMiauScene');
         });
       } else if (!this.cambiandoEscena) {
-        this.mostrarDialogo(`Portal sellado: necesitas los 3 Sellos del Abismo (llevas ${estadoTate.sellosAbismo}/3).`);
+        this.mostrarDialogo(`Necesitas los 3 Sellos de las Ruinas para abrir el portal (llevas ${estadoTate.sellosAbismo}/3).`);
       }
     });
 
-    // Controles
     this.cursors = this.input.keyboard.createCursorKeys();
     this.keyEspada = this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.Z);
     this.keyJuzgado = this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.C);
     this.keyCurar = this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.A);
     this.keyInteractuar = this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.E);
 
-    // HUD
     this.hudTexto = this.add.text(16, 14, '', { fontSize: '15px', fill: '#edf2f7', fontStyle: 'bold' }).setScrollFactor(0);
     this.add.text(16, 38, 'Mover: Flechas | Saltar: Arriba | Espada: [Z] | JUZGADO: [C] | Curar Alma: [A] | Yunque: [E]', {
       fontSize: '12px', fill: '#a0aec0'
     }).setScrollFactor(0);
 
-    this.add.rectangle(480, 505, 920, 44, 0x0b0e14, 0.88).setScrollFactor(0).setStrokeStyle(1, 0x4a5568);
-    this.dialogoTexto = this.add.text(480, 505, 'El camino al Abismo fue sellado. Encuentra los 3 Sellos repartidos por Michilandia.', {
+    this.add.rectangle(480, 505, 920, 44, 0x07090e, 0.9).setScrollFactor(0).setStrokeStyle(1.5, 0x1a202c);
+    this.dialogoTexto = this.add.text(480, 505, 'El paso subterráneo está cerrado por 3 sellos antiguos. Encuéntralos por Michilandia.', {
       fontSize: '14px',
-      fill: '#f6e05e'
+      fill: '#edf2f7'
     }).setOrigin(0.5).setScrollFactor(0);
 
     this.actualizarHUD();
@@ -379,11 +330,11 @@ class MichilandiaScene extends Phaser.Scene {
       estadoTate.vida = estadoTate.vidaMax;
       estadoTate.alma = 0;
       this.tate.setPosition(140, 460);
-      this.mostrarDialogo('Tate cayó en el camino... Despiertas de nuevo al inicio de Michilandia.');
+      this.mostrarDialogo('Has caído en el sendero del exilio... Despiertas de nuevo al inicio.');
     } else if (esEspina) {
       this.tate.setPosition(this.ultimoPuntoSeguro.x, this.ultimoPuntoSeguro.y);
       this.tate.setVelocity(0, 0);
-      this.mostrarDialogo('¡Cuidado con las espinas! Golpea enemigos para juntar Alma y cúrate con [A].');
+      this.mostrarDialogo('¡Espinas del Abismo! Cura tus heridas acumulando Alma con [Z] y pulsando [A].');
     } else {
       const dir = this.tate.x < fuenteX ? -280 : 280;
       this.tate.setVelocity(dir, -240);
@@ -399,10 +350,7 @@ class MichilandiaScene extends Phaser.Scene {
   update() {
     if (this.cambiandoEscena) return;
 
-    // Caída fuera del mapa
-    if (this.tate.y > 555) {
-      this.recibirDano(20, true);
-    }
+    if (this.tate.y > 555) this.recibirDano(20, true);
 
     if (this.cursors.left.isDown) {
       this.tate.setVelocityX(-260);
@@ -425,7 +373,6 @@ class MichilandiaScene extends Phaser.Scene {
     this.spriteEspada.x = this.tate.x + (this.mirandoDerecha ? 26 : -26);
     this.spriteEspada.y = this.tate.y + 4;
 
-    // Patrulla de enemigos comunes
     this.enemigos.children.iterate(e => {
       if (!e || !e.active) return;
       const vel = e.deprimido ? 40 : 115;
@@ -433,7 +380,6 @@ class MichilandiaScene extends Phaser.Scene {
       if (e.x >= e.maxX) e.setVelocityX(-vel);
     });
 
-    // Patrulla / embestida del Capitán de la Guardia
     if (this.capitan.active) {
       const velCap = this.capitan.deprimido ? 45 : 155;
       if (this.capitan.x <= 2920) this.capitan.setVelocityX(velCap);
@@ -443,7 +389,6 @@ class MichilandiaScene extends Phaser.Scene {
     if (Phaser.Input.Keyboard.JustDown(this.keyEspada) && this.puedeAtacar) this.atacar();
     if (Phaser.Input.Keyboard.JustDown(this.keyJuzgado) && !this.cooldownJuzgado) this.usarJuzgado();
 
-    // Curación estilo Hollow Knight [A]
     if (Phaser.Input.Keyboard.JustDown(this.keyCurar)) {
       if (estadoTate.alma >= 33 && estadoTate.vida < estadoTate.vidaMax) {
         estadoTate.alma -= 33;
@@ -451,22 +396,17 @@ class MichilandiaScene extends Phaser.Scene {
         const aura = this.add.circle(this.tate.x, this.tate.y, 26, 0xedf2f7, 0.7);
         this.tweens.add({ targets: aura, scale: 1.8, alpha: 0, duration: 350, onComplete: () => aura.destroy() });
         this.actualizarHUD();
-        this.mostrarDialogo('Tate concentra su Miau-Alma y recupera +30 de vida.');
-      } else {
-        this.mostrarDialogo('Necesitas al menos 33% de Alma (golpea enemigos con [Z]) para curarte.');
+        this.mostrarDialogo('Curas tus heridas usando la fuerza de tu Miau-Alma.');
       }
     }
 
-    // Yunque Miau [E]
     if (Phaser.Input.Keyboard.JustDown(this.keyInteractuar)) {
       if (Phaser.Math.Distance.Between(this.tate.x, this.tate.y, this.yunque.x, this.yunque.y) < 75) {
         if (estadoTate.nivelEspada === 0 && estadoTate.tieneMiaucero) {
           estadoTate.nivelEspada = 1;
           this.spriteEspada.fillColor = 0x63b3ed;
           this.actualizarHUD();
-          this.mostrarDialogo('¡CLANK! Espada Miau restaurada con Miaucero (Daño: 28). Ahora puedes enfrentar al Capitán.');
-        } else if (estadoTate.nivelEspada === 0) {
-          this.mostrarDialogo('Yunque Miau: "Sube a las Ruinas Altas del oeste y trae el cristal de Miaucero."');
+          this.mostrarDialogo('¡La Espada Miau ha sido afilada con Miaucero! Tu daño ha aumentado.');
         }
       }
     }
@@ -477,7 +417,6 @@ class MichilandiaScene extends Phaser.Scene {
     this.spriteEspada.setVisible(true);
     const dano = estadoTate.nivelEspada === 0 ? 10 : 28;
 
-    // Golpear enemigos comunes
     this.enemigos.children.iterate(e => {
       if (e && e.active && Phaser.Math.Distance.Between(this.spriteEspada.x, this.spriteEspada.y, e.x, e.y) < 62) {
         e.vida -= dano;
@@ -489,7 +428,6 @@ class MichilandiaScene extends Phaser.Scene {
       }
     });
 
-    // Golpear al Capitán de la Guardia
     if (this.capitan.active && Phaser.Math.Distance.Between(this.spriteEspada.x, this.spriteEspada.y, this.capitan.x, this.capitan.y) < 72) {
       this.capitan.vida -= dano;
       estadoTate.alma = Math.min(100, estadoTate.alma + 15);
@@ -497,9 +435,7 @@ class MichilandiaScene extends Phaser.Scene {
       this.time.delayedCall(90, () => { if (this.capitan.active) this.capitan.clearTint(); });
       if (this.capitan.vida <= 0) {
         this.capitan.destroy();
-        this.mostrarDialogo('¡Derrotaste al Capitán de la Guardia! Recoge el último Sello del Abismo.');
-      } else if (estadoTate.nivelEspada === 0) {
-        this.mostrarDialogo(`Capitán: ${this.capitan.vida} HP. ¡Tu espada oxidada apenas lo rasguña, afílala o usa JUZGADO [C]!`);
+        this.mostrarDialogo('¡Has derrotado al Capitán de la Guardia! Recoge el último sello.');
       }
       this.actualizarHUD();
     }
@@ -515,7 +451,6 @@ class MichilandiaScene extends Phaser.Scene {
     const mirada = this.add.circle(this.tate.x + (this.mirandoDerecha ? 35 : -35), this.tate.y - 4, 10, 0xf6e05e, 0.8);
     this.tweens.add({ targets: mirada, scaleX: 7, scaleY: 3.5, alpha: 0, duration: 450, onComplete: () => mirada.destroy() });
 
-    // Juzgar enemigos comunes
     this.enemigos.children.iterate(e => {
       if (e && e.active && Phaser.Math.Distance.Between(this.tate.x, this.tate.y, e.x, e.y) < 220) {
         e.deprimido = true;
@@ -524,12 +459,11 @@ class MichilandiaScene extends Phaser.Scene {
       }
     });
 
-    // Juzgar al Capitán de la Guardia (lo debilita y frena por completo)
     if (this.capitan.active && Phaser.Math.Distance.Between(this.tate.x, this.tate.y, this.capitan.x, this.capitan.y) < 240) {
       this.capitan.deprimido = true;
       this.capitan.setTint(0x718096);
       this.capitan.setScale(1, 0.85);
-      this.mostrarDialogo('¡JUZGADO! El Capitán se siente indigno bajo tu mirada: ya no te hace daño por contacto y va lento.');
+      this.mostrarDialogo('¡Tu mirada de JUZGADO debilita al Capitán! No te causará daño por contacto.');
     }
 
     this.time.delayedCall(1400, () => { this.cooldownJuzgado = false; });
@@ -538,7 +472,7 @@ class MichilandiaScene extends Phaser.Scene {
   actualizarHUD() {
     const arma = estadoTate.nivelEspada === 0 ? 'Oxidada (10)' : 'Miaucero (28)';
     this.hudTexto.setText(
-      `Vida: ${estadoTate.vida}%  |  Alma: ${estadoTate.alma}%  |  Sellos Abismo: ${estadoTate.sellosAbismo}/3  |  Espada: ${arma}`
+      `Vida: ${estadoTate.vida}%  |  Alma: ${estadoTate.alma}%  |  Sellos: ${estadoTate.sellosAbismo}/3  |  Espada: ${arma}`
     );
   }
 
@@ -548,7 +482,7 @@ class MichilandiaScene extends Phaser.Scene {
 }
 
 // ==========================================
-// ESCENA 2: EL ABISMO DEL MIAU
+// ESCENA 2: EL ABISMO DEL MIAU (Las Sombras)
 // ==========================================
 class AbismoMiauScene extends Phaser.Scene {
   constructor() {
@@ -569,12 +503,12 @@ class AbismoMiauScene extends Phaser.Scene {
     this.cameras.main.fadeIn(700, 0, 0, 0);
     this.physics.world.setBounds(0, 0, 2400, 560);
     this.cameras.main.setBounds(0, 0, 2400, 560);
-    this.cameras.main.setBackgroundColor('#090712');
+    this.cameras.main.setBackgroundColor('#050508');
 
-    this.add.text(140, 140, 'EL ABISMO DEL MIAU', {
-      fontSize: '38px',
+    this.add.text(140, 140, 'EL ABISMO DE LAS SOMBRAS', {
+      fontSize: '36px',
       fontStyle: 'bold',
-      fill: '#231942'
+      fill: '#13111c'
     }).setScrollFactor(0.4);
 
     this.plataformas = this.physics.add.staticGroup();
@@ -612,9 +546,6 @@ class AbismoMiauScene extends Phaser.Scene {
       if (this.tate.body.touching.down) this.saltosRestantes = estadoTate.tieneDobleSalto ? 2 : 1;
     });
     this.physics.add.collider(this.sombra, this.plataformas);
-    this.physics.add.collider(this.tate, this.puertaJuicio, () => {
-      if (!this.puertaAbierta) this.mostrarDialogo('Esta puerta tiene el sello de los Generales Miau. Lánzale JUZGADO [C].');
-    });
 
     this.physics.add.overlap(this.tate, this.sombra, () => {
       if (!this.sombra.active) return;
@@ -630,7 +561,7 @@ class AbismoMiauScene extends Phaser.Scene {
       estadoTate.tieneDobleSalto = true;
       this.saltosRestantes = 2;
       this.actualizarHUD();
-      this.mostrarDialogo('¡HABILIDAD OBTENIDA: DOBLE SALTO! Ahora puedes explorar las zonas más altas.');
+      this.mostrarDialogo('¡HABILIDAD OBTENIDA: DOBLE SALTO! Puedes alcanzar las zonas más altas y seguir hacia el Michiferno...');
     });
 
     this.cursors = this.input.keyboard.createCursorKeys();
@@ -640,8 +571,8 @@ class AbismoMiauScene extends Phaser.Scene {
     this.hudTexto = this.add.text(16, 14, '', { fontSize: '15px', fill: '#e9d8fd', fontStyle: 'bold' }).setScrollFactor(0);
     this.add.text(16, 38, 'Mover: Flechas | Saltar: Arriba | Espada: [Z] | JUZGADO: [C]', { fontSize: '12px', fill: '#a0aec0' }).setScrollFactor(0);
 
-    this.add.rectangle(480, 505, 920, 44, 0x07090d, 0.9).setScrollFactor(0).setStrokeStyle(1, 0x553c9a);
-    this.dialogoTexto = this.add.text(480, 505, 'Tras reunir los 3 sellos, has logrado descender a EL ABISMO DEL MIAU.', {
+    this.add.rectangle(480, 505, 920, 44, 0x050508, 0.9).setScrollFactor(0).setStrokeStyle(1.5, 0x22183d);
+    this.dialogoTexto = this.add.text(480, 505, 'Has descendido a EL ABISMO DE LAS SOMBRAS, la caverna donde nació tu mirada de JUZGADO.', {
       fontSize: '14px', fill: '#d6bcfa'
     }).setOrigin(0.5).setScrollFactor(0);
 
@@ -710,7 +641,7 @@ class AbismoMiauScene extends Phaser.Scene {
       this.puertaAbierta = true;
       this.textoPuerta.destroy();
       this.tweens.add({ targets: this.puertaJuicio, y: 650, alpha: 0, duration: 800, onComplete: () => this.puertaJuicio.destroy() });
-      this.mostrarDialogo('¡La Puerta del Juicio se hundió bajo tu mirada de General Miau!');
+      this.mostrarDialogo('¡La Puerta del Juicio se aparta ante tu autoridad gatuna!');
     }
 
     this.time.delayedCall(1400, () => { this.cooldownJuzgado = false; });
@@ -726,11 +657,133 @@ class AbismoMiauScene extends Phaser.Scene {
   }
 }
 
+// Generación única de formas y gráficos para todo el juego
+function generarTexturasBase(scene) {
+  if (scene.textures.exists('tate')) return;
+  const g = scene.make.graphics({ add: false });
+
+  // Tate (Gatito negro con ojos amarillos)
+  g.fillStyle(0x11131c);
+  g.fillRoundedRect(6, 10, 28, 30, 6);
+  g.fillTriangle(7, 12, 12, 2, 18, 12);
+  g.fillTriangle(22, 12, 28, 2, 33, 12);
+  g.fillStyle(0xf6e05e);
+  g.fillRect(12, 19, 5, 4);
+  g.fillRect(23, 19, 5, 4);
+  g.fillStyle(0x11131c);
+  g.fillRect(0, 24, 7, 5);
+  g.generateTexture('tate', 40, 40);
+  g.clear();
+
+  // Suelo de piedra húmeda (Michilandia)
+  g.fillStyle(0x234e52);
+  g.fillRect(0, 0, 200, 32);
+  g.fillStyle(0x1a2c2e);
+  g.fillRect(0, 8, 200, 24);
+  g.generateTexture('sueloMichi', 200, 32);
+  g.clear();
+
+  // Caverna del Abismo
+  g.fillStyle(0x181424);
+  g.fillRect(0, 0, 200, 32);
+  g.fillStyle(0x0e0c14);
+  g.fillRect(0, 8, 200, 24);
+  g.generateTexture('sueloAbismo', 200, 32);
+  g.clear();
+
+  // Espinas de foso peligrosas
+  g.fillStyle(0xe53e3e);
+  for (let x = 0; x < 120; x += 20) {
+    g.fillTriangle(x, 24, x + 10, 0, x + 20, 24);
+  }
+  g.generateTexture('espinas', 120, 24);
+  g.clear();
+
+  // Sello
+  g.fillStyle(0xd69e2e);
+  g.fillCircle(14, 14, 13);
+  g.fillStyle(0x6b46c1);
+  g.fillCircle(14, 14, 6);
+  g.generateTexture('sello', 28, 28);
+  g.clear();
+
+  // Enemigo
+  g.fillStyle(0x242e42);
+  g.fillRoundedRect(2, 6, 40, 32, 10);
+  g.fillStyle(0xf56565);
+  g.fillCircle(14, 20, 4);
+  g.fillCircle(30, 20, 4);
+  g.generateTexture('enemigo', 44, 40);
+  g.clear();
+
+  // Capitán (Mini-jefe)
+  g.fillStyle(0x323a4a);
+  g.fillRoundedRect(4, 6, 56, 62, 10);
+  g.fillStyle(0xed8936);
+  g.fillRect(14, 4, 36, 6);
+  g.fillStyle(0xe53e3e);
+  g.fillRect(18, 24, 9, 6);
+  g.fillRect(37, 24, 9, 6);
+  g.generateTexture('capitan', 64, 68);
+  g.clear();
+
+  // Sombra del Abismo
+  g.fillStyle(0x140e24);
+  g.fillRoundedRect(4, 8, 36, 36, 14);
+  g.fillStyle(0xb794f4);
+  g.fillCircle(15, 22, 4);
+  g.fillCircle(29, 22, 4);
+  g.generateTexture('sombra', 44, 44);
+  g.clear();
+
+  // Puerta antigua de los Generales
+  g.fillStyle(0x22183d);
+  g.fillRect(0, 0, 36, 170);
+  g.lineStyle(3, 0xf6e05e);
+  g.strokeRect(2, 2, 32, 166);
+  g.fillStyle(0xf6e05e);
+  g.fillCircle(18, 85, 8);
+  g.generateTexture('puertaJuicio', 36, 170);
+  g.clear();
+
+  // Miaucero
+  g.fillStyle(0x63b3ed);
+  g.fillTriangle(12, 0, 24, 14, 12, 28);
+  g.fillTriangle(12, 0, 0, 14, 12, 28);
+  g.fillStyle(0xebf8ff);
+  g.fillCircle(12, 14, 4);
+  g.generateTexture('miaucero', 24, 28);
+  g.clear();
+
+  // Orbe Doble Salto
+  g.fillStyle(0x553c9a);
+  g.fillCircle(16, 16, 16);
+  g.fillStyle(0x63b3ed);
+  g.fillCircle(16, 16, 9);
+  g.generateTexture('orbeSalto', 32, 32);
+  g.clear();
+
+  // Yunque
+  g.fillStyle(0x4a5568);
+  g.fillRect(4, 8, 36, 12);
+  g.fillRect(12, 20, 20, 12);
+  g.generateTexture('yunque', 44, 32);
+  g.clear();
+
+  // Portal
+  g.fillStyle(0x553c9a);
+  g.fillRoundedRect(0, 0, 52, 92, 24);
+  g.fillStyle(0x050508);
+  g.fillRoundedRect(8, 8, 36, 76, 16);
+  g.generateTexture('portal', 52, 92);
+  g.destroy();
+}
+
 const config = {
   type: Phaser.AUTO,
   width: 960,
   height: 540,
-  backgroundColor: '#131822',
+  backgroundColor: '#07090e',
   physics: {
     default: 'arcade',
     arcade: {
@@ -738,7 +791,7 @@ const config = {
       debug: false
     }
   },
-  scene: [MichilandiaScene, AbismoMiauScene]
+  scene: [PantallaInicio, MichilandiaScene, AbismoMiauScene]
 };
 
 new Phaser.Game(config);
