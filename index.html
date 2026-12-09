@@ -93,11 +93,11 @@ const estadoTate = {
   alma: 100,
   monedas: 0,
   tieneMapa: false,
-  nivelEspada: 0, // 0 = Oxidada (16), 1 = Filo Miaucero (40)
+  nivelEspada: 0,
   tieneMiaucero: false,
   tieneDobleSalto: false,
   tieneBolita: false,
-  sellos: [false, false, false, false], // 4 Sellos dispersos por el laberinto
+  sellos: [false, false, false, false],
   bancoGuardado: { x: 260, y: 420 }
 };
 
@@ -210,49 +210,42 @@ function generarArteLaberinto(scene) {
 
   const g = scene.make.graphics({ add: false });
 
-  // Bloques por bioma
   const crearBloque = (key, fill, stroke, top) => {
     g.fillStyle(fill); g.fillRect(0, 0, 160, 28);
     g.lineStyle(2, stroke); g.strokeRect(1, 1, 158, 26);
     g.fillStyle(top); g.fillRect(0, 0, 160, 5);
     g.generateTexture(key, 160, 28); g.clear();
   };
-  crearBloque('bGris', 0x1a202c, 0x2d3748, 0x718096);     // Michilandia
-  crearBloque('bVerde', 0x132a1e, 0x22543d, 0x48bb78);    // Sendero Verde
-  crearBloque('bAzul', 0x132238, 0x2c5282, 0x4299e1);     // Ciudad Lágrimas
-  crearBloque('bCian', 0x122b30, 0x285e61, 0x38b2ac);     // Cavernas Cristal
-  crearBloque('bMorado', 0x160f26, 0x322659, 0x805ad5);   // Nido Oscuro / Abismo
-  crearBloque('bRojo', 0x2d0a0a, 0x742a2a, 0xdd6b20);     // Michiferno
-  crearBloque('bOro', 0xedf2f7, 0xd69e2e, 0xf6e05e);      // Cumbre Celestial
+  crearBloque('bGris', 0x1a202c, 0x2d3748, 0x718096);
+  crearBloque('bVerde', 0x132a1e, 0x22543d, 0x48bb78);
+  crearBloque('bAzul', 0x132238, 0x2c5282, 0x4299e1);
+  crearBloque('bCian', 0x122b30, 0x285e61, 0x38b2ac);
+  crearBloque('bMorado', 0x160f26, 0x322659, 0x805ad5);
+  crearBloque('bRojo', 0x2d0a0a, 0x742a2a, 0xdd6b20);
+  crearBloque('bOro', 0xedf2f7, 0xd69e2e, 0xf6e05e);
 
-  // Muros verticales (para salas laberínticas)
   g.fillStyle(0x11151f); g.fillRect(0, 0, 28, 200);
   g.lineStyle(2, 0x2d3748); g.strokeRect(1, 1, 26, 198);
   g.generateTexture('muroVertical', 28, 200); g.clear();
 
-  // Peligros (Espinas / Lava)
   g.fillStyle(0xe53e3e); g.fillRect(0, 6, 140, 18);
   g.fillStyle(0xf6e05e); g.fillRect(0, 0, 140, 5);
   g.generateTexture('peligro', 140, 24); g.clear();
 
-  // Banco de descanso (Checkpoint estilo Hollow Knight)
   g.fillStyle(0x4a5568); g.fillRect(4, 14, 52, 8);
   g.fillRect(10, 22, 6, 10); g.fillRect(44, 22, 6, 10);
   g.lineStyle(2, 0xcbd5e0); g.strokeRect(6, 4, 48, 10);
   g.generateTexture('banco', 60, 32); g.clear();
 
-  // Sello del Juicio (4 llaves maestras)
   g.fillStyle(0xd69e2e, 0.3); g.fillCircle(16, 16, 16);
   g.lineStyle(3, 0xf6e05e); g.strokeCircle(16, 16, 11);
   g.fillStyle(0xfefcbf); g.fillCircle(16, 16, 5);
   g.generateTexture('sello', 32, 32); g.clear();
 
-  // Puerta Sellada al Cielo
   g.fillStyle(0x2d3748); g.fillRect(0, 0, 32, 180);
   g.lineStyle(3, 0xf6e05e); g.strokeRect(2, 2, 28, 176);
   g.generateTexture('puertaCielo', 32, 180); g.clear();
 
-  // Moneda, Orbe, Yunque, Proyectil
   g.fillStyle(0xd69e2e); g.fillCircle(7, 7, 7);
   g.fillStyle(0xf6e05e); g.fillCircle(7, 7, 4);
   g.generateTexture('moneda', 14, 14); g.clear();
@@ -342,12 +335,19 @@ class LaberintoReinoScene extends Phaser.Scene {
     this.jefeAturdido = false;
     this.ultimoSueloSeguro = { x: 260, y: 420 };
 
-    // Mundo laberíntico gigante de 7200 x 4200 píxeles
     this.physics.world.setBounds(0, 0, 7200, 4200);
     this.cameras.main.setBounds(0, 0, 7200, 4200);
     this.cameras.main.setBackgroundColor('#06080e');
     this.cameras.main.fadeIn(600, 0, 0, 0);
 
+    // 1. CREAR TATE PRIMERO (Evita el error isParent al registrar colisiones)
+    this.tate = this.physics.add.sprite(estadoTate.bancoGuardado.x, estadoTate.bancoGuardado.y, 'tate');
+    this.tate.setCollideWorldBounds(true);
+    this.tate.body.setSize(26, 34);
+    this.tate.setDepth(5);
+    this.cameras.main.startFollow(this.tate, true, 0.09, 0.09);
+
+    // 2. CREAR GRUPOS DE FÍSICAS
     this.plataformas = this.physics.add.staticGroup();
     this.peligros = this.physics.add.staticGroup();
     this.bancos = this.physics.add.staticGroup();
@@ -355,21 +355,16 @@ class LaberintoReinoScene extends Phaser.Scene {
     this.monedasGrupo = this.physics.add.group();
     this.proyectilesJefe = this.physics.add.group({ allowGravity: false });
 
+    // 3. CONSTRUIR EL LABERINTO (Ahora this.tate ya existe)
     this.construirLaberintoCompleto();
 
-    // TATE
-    this.tate = this.physics.add.sprite(estadoTate.bancoGuardado.x, estadoTate.bancoGuardado.y, 'tate');
-    this.tate.setCollideWorldBounds(true);
-    this.tate.body.setSize(26, 34);
-    this.cameras.main.startFollow(this.tate, true, 0.09, 0.09);
-
-    // Aura de oscuridad dinámica (se cierra en Nido Profundo y Abismo)
+    // Capa de oscuridad dinámica para Nido Profundo
     this.oscuridadNido = this.add.rectangle(480, 270, 960, 540, 0x020306, 0.0).setScrollFactor(0).setDepth(10);
 
-    this.spriteEspada = this.add.rectangle(this.tate.x + 30, this.tate.y, 38, 8, 0xb7791f);
+    this.spriteEspada = this.add.rectangle(this.tate.x + 30, this.tate.y, 38, 8, 0xb7791f).setDepth(6);
     this.spriteEspada.setVisible(false);
 
-    // Colisiones
+    // Colisiones principales
     this.physics.add.collider(this.tate, this.plataformas, () => {
       if (this.tate.body.touching.down) {
         this.saltosRestantes = estadoTate.tieneDobleSalto ? 2 : 1;
@@ -391,7 +386,7 @@ class LaberintoReinoScene extends Phaser.Scene {
       if (e.active && !this.enBolita) this.recibirDano(1, false, e.x);
     });
     this.physics.add.overlap(this.tate, this.jefe, () => {
-      if (this.jefe.active && !this.enBolita && !this.jefeAturdido) this.recibirDano(1, false, this.jefe.x);
+      if (this.jefe && this.jefe.active && !this.enBolita && !this.jefeAturdido) this.recibirDano(1, false, this.jefe.x);
     });
     this.physics.add.overlap(this.tate, this.proyectilesJefe, (t, p) => {
       p.destroy();
@@ -436,11 +431,7 @@ class LaberintoReinoScene extends Phaser.Scene {
     this.actualizarHUD();
   }
 
-  // ==================================================
-  // CONSTRUCCIÓN DE LAS 7 REGIONES DEL LABERINTO
-  // ==================================================
   construirLaberintoCompleto() {
-    // Helper rápido para tramos horizontales y muros
     const tramo = (x1, x2, y, tex, conPeligros = false) => {
       for (let x = x1; x <= x2; x += 160) {
         if (conPeligros && (x % 480 === 0)) {
@@ -456,56 +447,44 @@ class LaberintoReinoScene extends Phaser.Scene {
       }
     };
 
-    // --------------------------------------------------
-    // 1. ACANTILADOS DE MICHILANDIA (X: 100..2200, Y: 150..850)
-    // --------------------------------------------------
+    // 1. ACANTILADOS DE MICHILANDIA
     tramo(100, 1900, 500, 'bGris', false);
-    this.bancos.create(260, 470, 'banco'); // Banco 1 (Inicio)
+    this.bancos.create(260, 470, 'banco');
     this.add.text(260, 435, 'Banco [E]', { fontSize: '11px', fill: '#cbd5e0' }).setOrigin(0.5);
 
-    // Cartógrafo Miau (vende el mapa complejo por 40 monedas)
     this.cartografo = this.physics.add.staticSprite(780, 458, 'cartografo');
     this.textoCartografo = this.add.text(780, 405, 'Cartógrafo Miau\nMapa del Reino: 40 🪙 [E]', {
       fontSize: '11px', fill: '#f6e05e', align: 'center'
     }).setOrigin(0.5);
 
-    // Sub-ruta alta de los Acantilados (requiere saltos precisos)
     tramo(1100, 1750, 340, 'bGris', false);
     tramo(1350, 1950, 200, 'bGris', false);
     this.crearEnemigo(1400, 450, 1100, 1800, 40, 'sombra', 20);
 
-    // --------------------------------------------------
-    // 2. SENDERO VERDE / BOSQUE MUSGOSO (X: 100..2000, Y: 900..1850)
-    // --------------------------------------------------
-    // Pozo izquierdo desde Michilandia hacia Sendero Verde (X: 100..300)
+    // 2. SENDERO VERDE
     tramo(350, 1850, 1150, 'bVerde', true);
     tramo(200, 1650, 1650, 'bVerde', true);
     tramo(550, 950, 1420, 'bVerde', false);
     tramo(1150, 1550, 1320, 'bVerde', false);
     muro(1950, 1000, 1650);
 
-    this.bancos.create(420, 1620, 'banco'); // Banco 2 (Sendero Verde)
+    this.bancos.create(420, 1620, 'banco');
     this.crearEnemigo(850, 1100, 550, 1300, 45, 'sombra', 20);
     this.crearEnemigo(1100, 1600, 750, 1550, 50, 'sombra', 20);
 
-    // SELLO I (Escondido en el rincón profundo del Sendero Verde)
     this.sello1 = this.physics.add.sprite(1780, 1595, 'sello');
     this.sello1.body.allowGravity = false;
     this.physics.add.overlap(this.tate, this.sello1, () => this.recogerSello(0, this.sello1, 'Sello I (Sendero Verde)'));
 
-    // --------------------------------------------------
-    // 3. CIUDAD DE LAS LÁGRIMAS MIAU (X: 2100..4400, Y: 600..2100)
-    // --------------------------------------------------
+    // 3. CIUDAD DE LAS LÁGRIMAS MIAU
     tramo(2150, 4300, 950, 'bAzul', true);
     tramo(2300, 4150, 1450, 'bAzul', false);
     tramo(2150, 4350, 1980, 'bAzul', true);
-    // Torres intermedias de la ciudad
     tramo(2550, 2950, 1220, 'bAzul', false);
     tramo(3250, 3650, 1180, 'bAzul', false);
     tramo(2850, 3350, 1720, 'bAzul', false);
 
-    this.bancos.create(2450, 1420, 'banco'); // Banco 3 (Ciudad)
-    // Yunque Miau en la Ciudad
+    this.bancos.create(2450, 1420, 'banco');
     this.yunque = this.physics.add.staticSprite(3100, 1415, 'yunque');
     this.add.text(3100, 1370, 'Yunque Miau\nAfilar Espada: 50 🪙 + Miaucero [E]', {
       fontSize: '11px', fill: '#63b3ed', align: 'center'
@@ -514,24 +493,20 @@ class LaberintoReinoScene extends Phaser.Scene {
     this.crearEnemigo(2800, 900, 2300, 3300, 55, 'sombra', 20);
     this.crearEnemigo(3600, 1400, 3200, 4050, 60, 'sombra', 25);
 
-    // SELLO II (En lo alto de la torre este de la Ciudad)
     this.sello2 = this.physics.add.sprite(4180, 895, 'sello');
     this.sello2.body.allowGravity = false;
     this.physics.add.overlap(this.tate, this.sello2, () => this.recogerSello(1, this.sello2, 'Sello II (Ciudad de las Lágrimas)'));
 
-    // --------------------------------------------------
-    // 4. CAVERNAS DE CRISTAL Y HONGOS (X: 4500..6900, Y: 800..2200)
-    // --------------------------------------------------
+    // 4. CAVERNAS DE CRISTAL
     tramo(4550, 6800, 1150, 'bCian', true);
     tramo(4750, 6600, 1650, 'bCian', false);
     tramo(4550, 6850, 2120, 'bCian', true);
     tramo(5200, 5650, 1400, 'bCian', false);
     tramo(5950, 6450, 1380, 'bCian', false);
-    tramo(6250, 6750, 960, 'bCian', false); // Plataforma muy alta (Doble Salto)
+    tramo(6250, 6750, 960, 'bCian', false);
 
-    this.bancos.create(4850, 1620, 'banco'); // Banco 4 (Cavernas)
+    this.bancos.create(4850, 1620, 'banco');
 
-    // ORBE DOBLE SALTO (Centro de las Cavernas)
     this.orbeDobleSalto = this.physics.add.sprite(5420, 1345, 'orbe');
     this.orbeDobleSalto.body.allowGravity = false;
     this.add.text(5420, 1310, 'Reliquia: Doble Salto', { fontSize: '11px', fill: '#90cdf4' }).setOrigin(0.5);
@@ -543,7 +518,6 @@ class LaberintoReinoScene extends Phaser.Scene {
       this.mostrarDialogo('¡DOBLE SALTO OBTENIDO! Ahora puedes escalar las cumbres más altas del laberinto.');
     });
 
-    // MINERAL MIAUCERO (Requiere Doble Salto en lo alto de Cavernas)
     this.miauceroItem = this.physics.add.sprite(6550, 905, 'orbe').setTint(0x63b3ed);
     this.miauceroItem.body.allowGravity = false;
     this.add.text(6550, 870, 'Mineral Miaucero', { fontSize: '11px', fill: '#63b3ed' }).setOrigin(0.5);
@@ -556,9 +530,7 @@ class LaberintoReinoScene extends Phaser.Scene {
 
     this.crearEnemigo(5500, 1600, 5000, 6200, 65, 'sombra', 25);
 
-    // --------------------------------------------------
-    // 5. NIDO PROFUNDO / OSCURIDAD TOTAL (X: 200..2600, Y: 2200..3100)
-    // --------------------------------------------------
+    // 5. NIDO PROFUNDO
     tramo(250, 2450, 2550, 'bMorado', true);
     tramo(400, 2300, 3020, 'bMorado', true);
     tramo(750, 1250, 2780, 'bMorado', false);
@@ -567,14 +539,11 @@ class LaberintoReinoScene extends Phaser.Scene {
     this.crearEnemigo(1200, 2500, 650, 1850, 70, 'sombra', 30);
     this.crearEnemigo(1600, 2970, 950, 2150, 75, 'sombra', 30);
 
-    // SELLO III (En el fondo oscuro del Nido Profundo)
     this.sello3 = this.physics.add.sprite(450, 2965, 'sello');
     this.sello3.body.allowGravity = false;
     this.physics.add.overlap(this.tate, this.sello3, () => this.recogerSello(2, this.sello3, 'Sello III (Nido Profundo)'));
 
-    // --------------------------------------------------
-    // 6. EL ABISMO & EL MICHIFERNO (X: 2700..6800, Y: 2300..4050)
-    // --------------------------------------------------
+    // 6. EL ABISMO & EL MICHIFERNO
     tramo(2750, 6700, 2750, 'bRojo', true);
     tramo(2900, 6550, 3350, 'bRojo', true);
     tramo(2750, 6750, 3950, 'bRojo', true);
@@ -583,9 +552,8 @@ class LaberintoReinoScene extends Phaser.Scene {
     tramo(3800, 4450, 3650, 'bRojo', false);
     tramo(5150, 5750, 3650, 'bRojo', false);
 
-    this.bancos.create(3050, 3320, 'banco'); // Banco 5 (Antesala del Abismo)
+    this.bancos.create(3050, 3320, 'banco');
 
-    // ORBE BOLITA DE MIAUCERO [X] (Abismo)
     this.orbeBolita = this.physics.add.sprite(3650, 2995, 'orbe').setTint(0xd6bcfa);
     this.orbeBolita.body.allowGravity = false;
     this.add.text(3650, 2960, 'Reliquia: Bolita Miaucero [X]', { fontSize: '11px', fill: '#d6bcfa' }).setOrigin(0.5);
@@ -596,7 +564,6 @@ class LaberintoReinoScene extends Phaser.Scene {
       this.mostrarDialogo('¡BOLITA DE MIAUCERO DESBLOQUEADA! Pulsa [X] para rodar invulnerable.');
     });
 
-    // SELLO IV (En el fondo ardiente del Michiferno)
     this.sello4 = this.physics.add.sprite(6550, 3895, 'sello');
     this.sello4.body.allowGravity = false;
     this.physics.add.overlap(this.tate, this.sello4, () => this.recogerSello(3, this.sello4, 'Sello IV (Michiferno)'));
@@ -605,21 +572,16 @@ class LaberintoReinoScene extends Phaser.Scene {
     this.crearEnemigo(5100, 3300, 4400, 5900, 85, 'demonioFuego', 35);
     this.crearEnemigo(4800, 3900, 4100, 5600, 90, 'demonioFuego', 40);
 
-    // --------------------------------------------------
-    // 7. LA CUMBRE CELESTIAL — JEFE FINAL (X: 4600..7000, Y: 100..720)
-    // --------------------------------------------------
-    // Escalera vertical de ascenso desde Cavernas hacia El Cielo (X: 6750)
+    // 7. LA CUMBRE CELESTIAL — JEFE FINAL
     tramo(6650, 6900, 740, 'bOro', false);
     tramo(6350, 6600, 580, 'bOro', false);
 
-    // Puerta Sellada que exige los 4 Sellos del Laberinto
     this.puertaCielo = this.physics.add.staticSprite(6250, 476, 'puertaCielo');
     this.textoPuerta = this.add.text(6250, 365, 'SANTUARIO CELESTIAL\n(Requiere 4 Sellos del Laberinto)', {
       fontSize: '12px', fill: '#f6e05e', align: 'center'
     }).setOrigin(0.5);
     this.physics.add.collider(this.tate, this.puertaCielo);
 
-    // Arena del Jefe Final (X: 4600..6200, Y: 560)
     tramo(4600, 6200, 560, 'bOro', false);
     tramo(4950, 5250, 410, 'bOro', false);
     tramo(5550, 5850, 410, 'bOro', false);
@@ -640,7 +602,7 @@ class LaberintoReinoScene extends Phaser.Scene {
     this.actualizarHUD();
 
     if (total === 4) {
-      this.puertaCielo.destroy();
+      if (this.puertaCielo && this.puertaCielo.active) this.puertaCielo.destroy();
       this.textoPuerta.setText('SANTUARIO ABIERTO (4/4)');
       this.mostrarDialogo(`¡Obtuviste ${nombre}! Los 4 Sellos resonaron y la Puerta Celestial en la Cumbre Noreste se ha abierto.`);
     } else {
@@ -648,9 +610,6 @@ class LaberintoReinoScene extends Phaser.Scene {
     }
   }
 
-  // ==================================================
-  // MAPA ESTILO HALLOWNEST (28 SALAS POR BIOMA)
-  // ==================================================
   crearMapaEstiloHallownest() {
     this.grupoMapa = this.add.container(0, 0).setScrollFactor(0).setDepth(35).setVisible(false);
 
@@ -661,7 +620,6 @@ class LaberintoReinoScene extends Phaser.Scene {
     }).setOrigin(0.5);
 
     const g = this.add.graphics();
-    // Escala del mapa: mundo (7200x4200) -> rectángulo (110..850 x 95..445)
     const sx = (x) => 110 + (x / 7200) * 740;
     const sy = (y) => 95 + (y / 4200) * 350;
     const sala = (x1, y1, x2, y2, color, borde) => {
@@ -671,33 +629,25 @@ class LaberintoReinoScene extends Phaser.Scene {
       g.strokeRect(sx(x1), sy(y1), sx(x2) - sx(x1), sy(y2) - sy(y1));
     };
 
-    // 1. Acantilados de Michilandia (Gris)
     sala(100, 200, 1950, 520, 0x2d3748, 0xa0aec0);
     sala(1100, 180, 1950, 350, 0x2d3748, 0xa0aec0);
-    // 2. Sendero Verde (Verde)
     sala(100, 520, 350, 1680, 0x22543d, 0x68d391);
     sala(350, 950, 1950, 1200, 0x22543d, 0x68d391);
     sala(200, 1400, 1950, 1700, 0x22543d, 0x68d391);
-    // 3. Ciudad de las Lágrimas (Azul)
     sala(1950, 850, 4350, 1020, 0x2c5282, 0x63b3ed);
     sala(2150, 1020, 4350, 1520, 0x2c5282, 0x63b3ed);
     sala(2150, 1520, 4350, 2020, 0x2c5282, 0x63b3ed);
-    // 4. Cavernas de Cristal (Cian)
     sala(4350, 880, 6850, 1220, 0x285e61, 0x4fd1c5);
     sala(4550, 1220, 6850, 1700, 0x285e61, 0x4fd1c5);
     sala(4550, 1700, 6850, 2180, 0x285e61, 0x4fd1c5);
-    // 5. Nido Profundo (Morado Oscuro)
     sala(200, 1700, 450, 3060, 0x322659, 0x9f7aea);
     sala(250, 2450, 2600, 3060, 0x322659, 0x9f7aea);
-    // 6. Abismo & Michiferno (Rojo Naranja)
     sala(2600, 2650, 6750, 2850, 0x742a2a, 0xf6ad55);
     sala(2750, 2850, 6750, 3420, 0x742a2a, 0xf6ad55);
     sala(2750, 3420, 6750, 4000, 0x742a2a, 0xf6ad55);
-    // 7. Cumbre Celestial (Dorado)
     sala(6350, 560, 6900, 880, 0xb7791f, 0xf6e05e);
     sala(4600, 260, 6350, 580, 0xb7791f, 0xfefcbf);
 
-    // Etiquetas compactas
     const l1 = this.add.text(135, 112, 'Acantilados', { fontSize: '10px', fill: '#edf2f7' });
     const l2 = this.add.text(165, 205, 'Sendero Verde', { fontSize: '10px', fill: '#c6f6d5' });
     const l3 = this.add.text(360, 185, 'Ciudad de las Lágrimas', { fontSize: '10px', fill: '#bee3f8' });
@@ -732,7 +682,7 @@ class LaberintoReinoScene extends Phaser.Scene {
       delay: 2400,
       loop: true,
       callback: () => {
-        if (!this.peleaJefeActiva || !this.jefe.active || this.jefeDerrotado || this.jefeAturdido) return;
+        if (!this.peleaJefeActiva || !this.jefe || !this.jefe.active || this.jefeDerrotado || this.jefeAturdido) return;
         const accion = Phaser.Math.Between(1, 3);
         if (accion === 1) {
           const nx = Phaser.Math.Clamp(this.tate.x + Phaser.Math.Between(-220, 220), 4750, 6050);
@@ -801,7 +751,6 @@ class LaberintoReinoScene extends Phaser.Scene {
       AudioRetro.silenciado = !AudioRetro.silenciado;
     }
 
-    // Mapa [M]
     if (Phaser.Input.Keyboard.JustDown(this.keyMapa)) {
       if (!estadoTate.tieneMapa) {
         this.mostrarDialogo('No tienes el Mapa del Reino. Cómpraselo al Cartógrafo en los Acantilados (40 🪙) [E].');
@@ -821,7 +770,6 @@ class LaberintoReinoScene extends Phaser.Scene {
       return;
     }
 
-    // Detección de bioma actual + oscuridad en Nido Profundo
     const tx = this.tate.x;
     const ty = this.tate.y;
     let enOscuridad = false;
@@ -851,7 +799,6 @@ class LaberintoReinoScene extends Phaser.Scene {
     }
     this.oscuridadNido.setAlpha(enOscuridad ? 0.62 : 0);
 
-    // Movimiento
     if (!this.enBolita) {
       if (this.cursors.left.isDown) {
         this.tate.setVelocityX(-280);
@@ -900,9 +847,7 @@ class LaberintoReinoScene extends Phaser.Scene {
       }
     }
 
-    // Interactuar [E] con Bancos, Cartógrafo o Yunque
     if (Phaser.Input.Keyboard.JustDown(this.keyInteractuar)) {
-      // Bancos de guardado
       this.bancos.children.iterate(b => {
         if (Phaser.Math.Distance.Between(this.tate.x, this.tate.y, b.x, b.y) < 70) {
           AudioRetro.curar();
@@ -913,7 +858,6 @@ class LaberintoReinoScene extends Phaser.Scene {
         }
       });
 
-      // Cartógrafo
       if (Phaser.Math.Distance.Between(this.tate.x, this.tate.y, this.cartografo.x, this.cartografo.y) < 85) {
         if (estadoTate.tieneMapa) {
           this.mostrarDialogo('Cartógrafo: "Pulsa [M] en cualquier momento para ver todo el laberinto."');
@@ -929,7 +873,6 @@ class LaberintoReinoScene extends Phaser.Scene {
         }
       }
 
-      // Yunque Miau
       if (Phaser.Math.Distance.Between(this.tate.x, this.tate.y, this.yunque.x, this.yunque.y) < 85) {
         if (estadoTate.nivelEspada === 0 && estadoTate.tieneMiaucero && estadoTate.monedas >= 50) {
           AudioRetro.curar();
@@ -985,7 +928,7 @@ class LaberintoReinoScene extends Phaser.Scene {
       }
     });
 
-    if (this.peleaJefeActiva && this.jefe.active && Phaser.Math.Distance.Between(this.spriteEspada.x, this.spriteEspada.y, this.jefe.x, this.jefe.y) < 115) {
+    if (this.peleaJefeActiva && this.jefe && this.jefe.active && Phaser.Math.Distance.Between(this.spriteEspada.x, this.spriteEspada.y, this.jefe.x, this.jefe.y) < 115) {
       const danoReal = this.jefeAturdido ? Math.floor(dano * 1.4) : dano;
       this.jefe.vida = Math.max(0, this.jefe.vida - danoReal);
       estadoTate.alma = Math.min(100, estadoTate.alma + 22);
@@ -1026,7 +969,7 @@ class LaberintoReinoScene extends Phaser.Scene {
       }
     });
 
-    if (this.peleaJefeActiva && this.jefe.active && Phaser.Math.Distance.Between(this.tate.x, this.tate.y, this.jefe.x, this.jefe.y) < 300) {
+    if (this.peleaJefeActiva && this.jefe && this.jefe.active && Phaser.Math.Distance.Between(this.tate.x, this.tate.y, this.jefe.x, this.jefe.y) < 300) {
       this.jefeAturdido = true;
       this.jefe.setVelocityX(0);
       this.jefe.y = 480;
