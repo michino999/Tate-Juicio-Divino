@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
   <meta charset="UTF-8" />
-  <title>Tate: Juicio Divino — Edición Definitiva</title>
+  <title>Tate: Juicio Divino — 20 Niveles & 1,000,000 HP</title>
   <script src="https://cdn.jsdelivr.net/npm/phaser@3.80.1/dist/phaser.min.js"></script>
   <style>
     body {
@@ -18,7 +18,7 @@
     canvas {
       border: 3px solid #2d3748;
       border-radius: 8px;
-      box-shadow: 0 0 70px rgba(99, 179, 237, 0.25);
+      box-shadow: 0 0 70px rgba(246, 224, 94, 0.25);
       image-rendering: pixelated;
     }
   </style>
@@ -58,7 +58,7 @@ const AudioRetro = {
     osc.stop(now + dur);
   },
 
-  espada(afilada = false) { this.tocarTono(afilada ? 760 : 440, 110, 0.13, 'sawtooth', 0.07); },
+  espada(nivel = 1) { this.tocarTono(380 + nivel * 25, 110, 0.13, 'sawtooth', 0.07); },
   salto(doble = false) { this.tocarTono(doble ? 310 : 195, doble ? 650 : 430, 0.14, 'square', 0.05); },
   moneda() {
     this.tocarTono(987, 987, 0.06, 'sine', 0.07);
@@ -74,6 +74,10 @@ const AudioRetro = {
   },
   curar() { this.tocarTono(330, 660, 0.26, 'sine', 0.07); },
   dano() { this.tocarTono(150, 45, 0.24, 'sawtooth', 0.1); },
+  cambioFase() {
+    this.tocarTono(180, 540, 0.5, 'sawtooth', 0.12);
+    setTimeout(() => this.tocarTono(240, 720, 0.6, 'square', 0.1), 150);
+  },
 
   iniciarMusicaAmbiental() {
     const notas = [146.83, 174.61, 220.00, 261.63, 220.00, 174.61, 130.81, 164.81];
@@ -88,6 +92,32 @@ const AudioRetro = {
 };
 
 // ==========================================
+// TABLA DE 20 NIVELES DE ESPADA (DAÑO Y COSTO)
+// ==========================================
+const TABLA_ESPADA = [
+  { nivel: 1,  dano: 25,    costo: 0,   nombre: 'Espada Oxidada' },
+  { nivel: 2,  dano: 45,    costo: 40,  nombre: 'Filo Templado' },
+  { nivel: 3,  dano: 80,    costo: 60,  nombre: 'Hoja de Hierro' },
+  { nivel: 4,  dano: 140,   costo: 80,  nombre: 'Acero de Michilandia' },
+  { nivel: 5,  dano: 240,   costo: 100, nombre: 'Sable Lunar' },
+  { nivel: 6,  dano: 400,   costo: 120, nombre: 'Hoja Estelar' },
+  { nivel: 7,  dano: 650,   costo: 140, nombre: 'Filo de Cuarzo' },
+  { nivel: 8,  dano: 1050,  costo: 160, nombre: 'Espada Runas' },
+  { nivel: 9,  dano: 1700,  costo: 180, nombre: 'Hoja del Alba' },
+  { nivel: 10, dano: 2800,  costo: 200, nombre: 'Espada de Miaucero I' },
+  { nivel: 11, dano: 4200,  costo: 220, nombre: 'Espada de Miaucero II' },
+  { nivel: 12, dano: 6000,  costo: 240, nombre: 'Espada de Miaucero III' },
+  { nivel: 13, dano: 8500,  costo: 260, nombre: 'Constelación Menor' },
+  { nivel: 14, dano: 11500, costo: 280, nombre: 'Constelación Mayor' },
+  { nivel: 15, dano: 15000, costo: 300, nombre: 'Garra Solar I' },
+  { nivel: 16, dano: 19000, costo: 320, nombre: 'Garra Solar II' },
+  { nivel: 17, dano: 23000, costo: 340, nombre: 'Filo Astral' },
+  { nivel: 18, dano: 27000, costo: 360, nombre: 'Juicio Estelar' },
+  { nivel: 19, dano: 31000, costo: 380, nombre: 'Miaucero Divina' },
+  { nivel: 20, dano: 36000, costo: 400, nombre: 'ESPADA DE MIAUCERO SUPREMA (MÁX)' }
+];
+
+// ==========================================
 // ESTADO GLOBAL DEL JUGADOR
 // ==========================================
 const estadoTate = {
@@ -96,7 +126,7 @@ const estadoTate = {
   alma: 100,
   monedas: 0,
   tieneMapa: false,
-  nivelEspada: 0,
+  nivelEspada: 1, // 1 a 20
   tieneMiaucero: false,
   tieneDobleSalto: false,
   tieneBolita: false,
@@ -132,7 +162,6 @@ function generarArteYAnimaciones(scene) {
 
   const palTate = { 'K': 0x0b0d12, 'G': 0x525866, 'D': 0x2d323b, 'P': 0xd8b4b8, 'W': 0xffffff, 'C': 0x3b3354, 'L': 0x554975, 'S': 0x1e1a2b };
 
-  // TATE FRAME 0 (Idle / Paso Neutro - 48x36 px)
   dibujarMatrizPixel(scene, 'tate_0', [
     '......KK........KK......',
     '.....KPKK......KKPK.....',
@@ -154,7 +183,6 @@ function generarArteYAnimaciones(scene) {
     '....KK...KK..KK...KK....'
   ], palTate, 2);
 
-  // TATE FRAME 1 (Paso Izquierdo + Capa ondeando)
   dibujarMatrizPixel(scene, 'tate_1', [
     '......KK........KK......',
     '.....KPKK......KKPK.....',
@@ -176,7 +204,6 @@ function generarArteYAnimaciones(scene) {
     '........................'
   ], palTate, 2);
 
-  // TATE FRAME 2 (Paso Derecho + Elevación)
   dibujarMatrizPixel(scene, 'tate_2', [
     '......KK........KK......',
     '.....KPKK......KKPK.....',
@@ -198,7 +225,6 @@ function generarArteYAnimaciones(scene) {
     '........................'
   ], palTate, 2);
 
-  // TATE FRAME SALTO (Capa extendida)
   dibujarMatrizPixel(scene, 'tate_jump', [
     '......KK........KK......',
     '.....KPKK......KKPK.....',
@@ -220,7 +246,30 @@ function generarArteYAnimaciones(scene) {
     '........................'
   ], palTate, 2);
 
-  // BLANCO (Final Verdadero)
+  // ESPADAS PIXEL ART (Oxidada Niv 1-9 y Espada de Miaucero Alada con Constelaciones Niv 10-20)
+  dibujarMatrizPixel(scene, 'espada_oxidada', [
+    '....K.................',
+    '...KYK................',
+    'KKKYYKGGGGGGGGGGGGGG..',
+    'KPPYYKGGGGGGGGGGGGGGG.',
+    'KKKYYKGGGGGGGGGGGGGG..',
+    '...KYK................',
+    '....K.................'
+  ], { 'K': 0x0b0d12, 'Y': 0x975a16, 'P': 0x553c9a, 'G': 0x718096 }, 2);
+
+  dibujarMatrizPixel(scene, 'espada_miaucero', [
+    '.....KK................',
+    '....KYYK...............',
+    '...KYYYYK..............',
+    'KKKYYYYYYKSSSSSSSSSSS..',
+    'KPPYYWWYYKSSYYYYYYYYSS.',
+    'KKKYYYYYYKSSSSSSSSSSS..',
+    '...KYYYYK..............',
+    '....KYYK...............',
+    '.....KK................'
+  ], { 'K': 0x1a1205, 'Y': 0xf6e05e, 'W': 0xfefcbf, 'P': 0x553c9a, 'S': 0x2d3748 }, 2);
+
+  // BLANCO
   dibujarMatrizPixel(scene, 'blanco', [
     '......KK........KK......',
     '.....KPKK......KKPK.....',
@@ -239,7 +288,7 @@ function generarArteYAnimaciones(scene) {
     '.........KK..KK.........'
   ], { 'K': 0x1a202c, 'W': 0xf7fafc, 'G': 0xcbd5e0, 'P': 0xfed7e2, 'Y': 0xf6e05e, 'C': 0xbee3f8, 'L': 0xebf8ff, 'O': 0xd69e2e }, 2);
 
-  // BOLITA MIAUCERO
+  // BOLITA & CARTÓGRAFO
   dibujarMatrizPixel(scene, 'bolitaTate', [
     '....KKKKKKKK....',
     '..KKLLLLLLLLKK..',
@@ -251,7 +300,6 @@ function generarArteYAnimaciones(scene) {
     '....KKKKKKKK....'
   ], { 'K': 0x0b0d12, 'C': 0x3b3354, 'L': 0x63b3ed, 'W': 0xffffff }, 3);
 
-  // CARTÓGRAFO MIAU
   dibujarMatrizPixel(scene, 'cartografo', [
     '......KK........KK......',
     '.....KOYK......KYOK.....',
@@ -266,9 +314,7 @@ function generarArteYAnimaciones(scene) {
     '.......KK......KK.......'
   ], { 'K': 0x0b0d12, 'O': 0xd69e2e, 'Y': 0xf6e05e, 'C': 0x744210, 'P': 0xfefcbf, 'W': 0xffffff }, 3);
 
-  // ==================================================
-  // 6 TIPOS DE GUARDIANES ÚNICOS POR BIOMA (2 FRAMES C/U)
-  // ==================================================
+  // 6 GUARDIANES ÚNICOS POR BIOMA
   const crearParGuardian = (prefijo, pal) => {
     dibujarMatrizPixel(scene, `${prefijo}_0`, [
       '....KK............KK....',
@@ -303,22 +349,14 @@ function generarArteYAnimaciones(scene) {
     ], pal, 3);
   };
 
-  // 1. Centinela de Piedra (Acantilados)
   crearParGuardian('g_piedra', { 'K': 0x090b10, 'A': 0x718096, 'M': 0x4a5568, 'a': 0xa0aec0, 'R': 0x63b3ed, 'C': 0x2d3748, 'B': 0x1a202c });
-  // 2. Espectro Musgoso (Sendero Verde)
   crearParGuardian('g_verde', { 'K': 0x06140c, 'A': 0x2f855a, 'M': 0x22543d, 'a': 0x68d391, 'R': 0xf6e05e, 'C': 0x276749, 'B': 0x1c4532 });
-  // 3. Inquisidor de Lágrimas (Ciudad)
   crearParGuardian('g_azul', { 'K': 0x07111e, 'A': 0x3182ce, 'M': 0x2b6cb0, 'a': 0x90cdf4, 'R': 0xebf8ff, 'C': 0x2c5282, 'B': 0x1a365d });
-  // 4. Titán de Cristal (Cavernas)
   crearParGuardian('g_cristal', { 'K': 0x0a191e, 'A': 0x38b2ac, 'M': 0x285e61, 'a': 0x81e6d9, 'R': 0xd6bcfa, 'C': 0x319795, 'B': 0x234e52 });
-  // 5. Tejedor de Sombras (Nido Profundo)
   crearParGuardian('g_sombra', { 'K': 0x07040d, 'A': 0x553c9a, 'M': 0x322659, 'a': 0x9f7aea, 'R': 0xf56565, 'C': 0x44337a, 'B': 0x1a1033 });
-  // 6. Forjador Ígneo (Michiferno)
   crearParGuardian('g_fuego', { 'K': 0x1a0404, 'A': 0xdd6b20, 'M': 0x9c4221, 'a': 0xf6ad55, 'R': 0xfefcbf, 'C': 0xc53030, 'B': 0x742a2a });
 
-  // ==================================================
-  // JEFE #40: SERAFÍN DE LA LLAMA AZUL (2 FRAMES ANIMADOS)
-  // ==================================================
+  // SERAFÍN DE LA LLAMA AZUL (JEFE #40 - 1,000,000 HP)
   const palSerafin = { 'K': 0x090b10, 'Y': 0xf6e05e, 'O': 0xd69e2e, 'W': 0xffffff, 'B': 0x63b3ed, 'C': 0xbee3f8, 'A': 0x2b6cb0 };
   dibujarMatrizPixel(scene, 'serafin_0', [
     '..........KKKK..........',
@@ -352,7 +390,6 @@ function generarArteYAnimaciones(scene) {
 
   const g = scene.make.graphics({ add: false });
 
-  // Bloques largos (160x26) y estrechos (96x22)
   const crearBloques = (key, keyPeq, fill, stroke, top) => {
     g.fillStyle(fill); g.fillRect(0, 0, 160, 26);
     g.lineStyle(2, stroke); g.strokeRect(1, 1, 158, 24);
@@ -372,17 +409,14 @@ function generarArteYAnimaciones(scene) {
   crearBloques('bRojo', 'pRojo', 0x2d0a0a, 0x742a2a, 0xdd6b20);
   crearBloques('bOro', 'pOro', 0xedf2f7, 0xd69e2e, 0xf6e05e);
 
-  // Muros verticales para laberinto cerrado (28x220)
   g.fillStyle(0x11151f); g.fillRect(0, 0, 28, 220);
   g.lineStyle(2, 0x4a5568); g.strokeRect(1, 1, 26, 218);
   g.generateTexture('muroV', 28, 220); g.clear();
 
-  // Pinchos/Lava
   g.fillStyle(0xe53e3e); g.fillRect(0, 6, 160, 18);
   g.fillStyle(0xf6e05e); g.fillRect(0, 0, 160, 5);
   g.generateTexture('peligro', 160, 24); g.clear();
 
-  // Banco, Sello, Puerta, Moneda, Orbe, Yunque, Proyectil
   g.fillStyle(0x4a5568); g.fillRect(4, 14, 52, 8);
   g.fillRect(10, 22, 6, 10); g.fillRect(44, 22, 6, 10);
   g.lineStyle(2, 0xcbd5e0); g.strokeRect(6, 4, 48, 10);
@@ -414,7 +448,6 @@ function generarArteYAnimaciones(scene) {
 
   g.destroy();
 
-  // Registrar animaciones en Phaser
   if (!scene.anims.exists('tate_caminar')) {
     scene.anims.create({
       key: 'tate_caminar',
@@ -457,11 +490,11 @@ class PantallaInicio extends Phaser.Scene {
       fontSize: '46px', fontStyle: 'bold', fill: '#f7fafc', stroke: '#000', strokeThickness: 6
     }).setOrigin(0.5);
 
-    this.add.text(480, 305, 'EDICIÓN DEFINITIVA — Laberinto Orgánico • 40 Guardianes Únicos • Serafín de la Llama Azul', {
-      fontSize: '14px', fill: '#f6e05e'
+    this.add.text(480, 305, 'EDICIÓN SUPREMA — Espada de 20 Niveles • 40 Guardianes • Serafín 1,000,000 HP (3 Fases)', {
+      fontSize: '13px', fill: '#f6e05e'
     }).setOrigin(0.5);
 
-    this.add.text(480, 335, 'Autoguardado por Guardián • Muro Anti-Skip • 4 Finales Desbloqueables', {
+    this.add.text(480, 335, 'Forja la Espada de Miaucero al Nivel 20 para enfrentar el Juicio Final', {
       fontSize: '12px', fill: '#90cdf4'
     }).setOrigin(0.5);
 
@@ -485,7 +518,7 @@ class PantallaInicio extends Phaser.Scene {
 }
 
 // ==========================================
-// ESCENA PRINCIPAL: LABERINTO ORGÁNICO DEFINITIVO
+// ESCENA PRINCIPAL: LABERINTO + 20 NIVELES + SERAFÍN 1,000,000 HP
 // ==========================================
 class LaberintoDefinitivoScene extends Phaser.Scene {
   constructor() {
@@ -506,15 +539,15 @@ class LaberintoDefinitivoScene extends Phaser.Scene {
     this.saltosRestantes = 1;
     this.mapaAbierto = false;
     this.jefeActivoActual = null;
+    this.faseSerafinActual = 1;
     this.ultimoSueloSeguro = { x: 240, y: 420 };
 
-    // Mundo laberíntico orgánico: 8800 x 5200 píxeles
     this.physics.world.setBounds(0, 0, 8800, 5200);
     this.cameras.main.setBounds(0, 0, 8800, 5200);
     this.cameras.main.setBackgroundColor('#05070c');
     this.cameras.main.fadeIn(600, 0, 0, 0);
 
-    // 1. CREAR TATE PRIMERO
+    // 1. CREAR TATE
     this.tate = this.physics.add.sprite(estadoTate.bancoGuardado.x, estadoTate.bancoGuardado.y, 'tate_0');
     this.tate.setCollideWorldBounds(true);
     this.tate.body.setSize(26, 34);
@@ -529,11 +562,17 @@ class LaberintoDefinitivoScene extends Phaser.Scene {
     this.monedasGrupo = this.physics.add.group();
     this.proyectiles = this.physics.add.group({ allowGravity: false });
 
-    // 3. CONSTRUIR LABERINTO ORGÁNICO + 40 JEFES
+    // 3. CONSTRUIR LABERINTO Y 40 JEFES
     this.construirLaberintoOrganico();
 
     this.oscuridadNido = this.add.rectangle(480, 270, 960, 540, 0x020306, 0.0).setScrollFactor(0).setDepth(10);
-    this.spriteEspada = this.add.rectangle(this.tate.x + 34, this.tate.y, 44, 10, 0xb7791f).setDepth(7);
+
+    // Sprite real de la espada según el nivel (1..9 oxidada, 10..20 Miaucero)
+    this.spriteEspada = this.add.sprite(
+      this.tate.x + 36,
+      this.tate.y,
+      estadoTate.nivelEspada >= 10 ? 'espada_miaucero' : 'espada_oxidada'
+    ).setDepth(7);
     this.spriteEspada.setVisible(false);
 
     // Colisiones
@@ -549,7 +588,7 @@ class LaberintoDefinitivoScene extends Phaser.Scene {
     this.physics.add.overlap(this.tate, this.monedasGrupo, (t, m) => {
       m.destroy();
       AudioRetro.moneda();
-      estadoTate.monedas += 10;
+      estadoTate.monedas += 50; // Cada moneda suelta vale 50 Gatosolares
       this.actualizarHUD();
     });
 
@@ -581,18 +620,18 @@ class LaberintoDefinitivoScene extends Phaser.Scene {
       fontSize: '15px', fill: '#e2e8f0', align: 'right', fontStyle: 'bold'
     }).setOrigin(1, 0).setScrollFactor(0).setDepth(20);
 
-    this.add.text(480, 10, '[Z] Espada | [X] Bolita | [C] JUZGADO | [A] Curar | [E] Banco/Comprar | [M] Mapa | [S] Audio', {
+    this.add.text(480, 10, '[Z] Espada | [X] Bolita | [C] JUZGADO | [A] Curar | [E] Banco/Forjar | [M] Mapa | [S] Audio', {
       fontSize: '11px', fill: '#a0aec0'
     }).setOrigin(0.5, 0).setScrollFactor(0).setDepth(20);
 
-    this.barraJefeFondo = this.add.rectangle(480, 92, 520, 14, 0x1a202c).setScrollFactor(0).setVisible(false).setDepth(20);
-    this.barraJefeVida = this.add.rectangle(480, 92, 516, 10, 0xf56565).setScrollFactor(0).setVisible(false).setDepth(20);
+    this.barraJefeFondo = this.add.rectangle(480, 92, 540, 14, 0x1a202c).setScrollFactor(0).setVisible(false).setDepth(20);
+    this.barraJefeVida = this.add.rectangle(480, 92, 536, 10, 0xf56565).setScrollFactor(0).setVisible(false).setDepth(20);
     this.textoJefeHUD = this.add.text(480, 74, '', {
       fontSize: '12px', fontStyle: 'bold', fill: '#f6e05e'
     }).setOrigin(0.5).setScrollFactor(0).setVisible(false).setDepth(20);
 
     this.add.rectangle(480, 512, 920, 36, 0x05070c, 0.92).setScrollFactor(0).setStrokeStyle(1, 0x2d3748).setDepth(20);
-    this.dialogoTexto = this.add.text(480, 512, 'Laberinto Orgánico: autoguardado al derrotar Guardianes. Reúne los 4 Sellos para abrir la Cumbre.', {
+    this.dialogoTexto = this.add.text(480, 512, 'Mejora tu Espada hasta Nivel 20 en el Yunque Miau [E]. El Serafín de la Llama Azul posee 1,000,000 HP en 3 Fases.', {
       fontSize: '12px', fill: '#edf2f7'
     }).setOrigin(0.5).setScrollFactor(0).setDepth(20);
 
@@ -601,11 +640,8 @@ class LaberintoDefinitivoScene extends Phaser.Scene {
     this.actualizarHUD();
   }
 
-  // ==================================================
-  // CONSTRUCCIÓN DEL LABERINTO ORGÁNICO (SIN CUADROS SIMPLES)
-  // ==================================================
   construirLaberintoOrganico() {
-    this.salasMapa = []; // Guarda las coordenadas exactas de cada corredor para el mapa [M]
+    this.salasMapa = [];
 
     const corredor = (x1, x2, y, tex, colorMapa, bordeMapa, conPeligros = false) => {
       this.salasMapa.push({ x1, y1: y - 160, x2, y2: y + 26, c: colorMapa, b: bordeMapa });
@@ -624,7 +660,6 @@ class LaberintoDefinitivoScene extends Phaser.Scene {
       }
     };
 
-    // Chimenea vertical en zigzag (Δy = 155 px exactos -> alcanzable con salto simple de 185 px)
     const chimenea = (xCentro, yAbajo, niveles, texPeq, colorMapa, bordeMapa) => {
       this.salasMapa.push({
         x1: xCentro - 190, y1: yAbajo - niveles * 155 - 80,
@@ -637,9 +672,7 @@ class LaberintoDefinitivoScene extends Phaser.Scene {
       }
     };
 
-    // --------------------------------------------------
-    // 1. ACANTILADOS DE MICHILANDIA (Noroeste — Jefes #1..#5)
-    // --------------------------------------------------
+    // 1. ACANTILADOS DE MICHILANDIA
     corredor(100, 1450, 480, 'bGris', 0x2d3748, 0xa0aec0, false);
     this.bancos.create(240, 450, 'banco');
     this.cartografo = this.physics.add.staticSprite(620, 438, 'cartografo');
@@ -647,37 +680,30 @@ class LaberintoDefinitivoScene extends Phaser.Scene {
       fontSize: '11px', fill: '#f6e05e', align: 'center'
     }).setOrigin(0.5);
 
-    // Chimenea alta de los Acantilados hacia la Atalaya Norte
     chimenea(1380, 340, 3, 'pGris', 0x2d3748, 0xa0aec0);
     corredor(1520, 2450, 180, 'bGris', 0x2d3748, 0xa0aec0, false);
-    muro(2480, 120, 450); // Muro divisorio hacia la Cumbre (evita paso directo)
+    muro(2480, 120, 450);
     corredor(1600, 2350, 560, 'bGris', 0x2d3748, 0xa0aec0, true);
     this.bancos.create(2280, 530, 'banco');
 
-    // --------------------------------------------------
-    // 2. SENDERO VERDE (Oeste Laberíntico — Jefes #6..#12)
-    // --------------------------------------------------
-    // Pozo de bajada desde Acantilados (X: 250)
+    // 2. SENDERO VERDE
     chimenea(280, 1120, 4, 'pVerde', 0x22543d, 0x68d391);
     corredor(180, 1350, 1180, 'bVerde', 0x22543d, 0x68d391, true);
-    muro(1380, 950, 1350); // Obliga a bajar al túnel inferior
+    muro(1380, 950, 1350);
     chimenea(1150, 1740, 3, 'pVerde', 0x22543d, 0x68d391);
     corredor(180, 2250, 1820, 'bVerde', 0x22543d, 0x68d391, true);
     corredor(550, 1250, 1520, 'pVerde', 0x22543d, 0x68d391, false);
     this.bancos.create(320, 1790, 'banco');
 
-    // SELLO I (Cámara escondida al este del Sendero Verde)
     this.sello1 = this.physics.add.sprite(2150, 1765, 'sello');
     this.sello1.body.allowGravity = false;
     this.physics.add.overlap(this.tate, this.sello1, () => this.recogerSello(0, this.sello1, 'Sello I (Sendero Verde)'));
 
-    // --------------------------------------------------
-    // 3. CIUDAD DE LAS LÁGRIMAS MIAU (Centro — Jefes #13..#20)
-    // --------------------------------------------------
-    chimenea(2450, 1750, 5, 'pAzul', 0x2c5282, 0x63b3ed); // Gran Torre Central
+    // 3. CIUDAD DE LAS LÁGRIMAS MIAU
+    chimenea(2450, 1750, 5, 'pAzul', 0x2c5282, 0x63b3ed);
     corredor(2600, 4350, 960, 'bAzul', 0x2c5282, 0x63b3ed, true);
     corredor(2600, 3850, 1460, 'bAzul', 0x2c5282, 0x63b3ed, false);
-    muro(3900, 1250, 1650); // Muro de la Ciudadela
+    muro(3900, 1250, 1650);
     corredor(4050, 5350, 1340, 'bAzul', 0x2c5282, 0x63b3ed, true);
     corredor(2600, 5250, 2060, 'bAzul', 0x2c5282, 0x63b3ed, true);
     chimenea(4950, 1980, 4, 'pAzul', 0x2c5282, 0x63b3ed);
@@ -685,31 +711,27 @@ class LaberintoDefinitivoScene extends Phaser.Scene {
     this.bancos.create(2720, 1430, 'banco');
     this.bancos.create(5150, 2030, 'banco');
 
+    // YUNQUE MIAU (20 NIVELES DE FORJA)
     this.yunque = this.physics.add.staticSprite(3550, 1425, 'yunque');
-    this.add.text(3550, 1380, 'Yunque Miau\nForjar Espada: 50 🪙 + Miaucero [E]', {
-      fontSize: '11px', fill: '#63b3ed', align: 'center'
+    this.textoYunque = this.add.text(3550, 1372, 'Yunque Miau (Niv. 1/20)\nMejorar Espada: 40 🪙 [E]', {
+      fontSize: '11px', fill: '#f6e05e', align: 'center'
     }).setOrigin(0.5);
 
-    // SELLO II (Cámara alta de la Ciudadela)
     this.sello2 = this.physics.add.sprite(4220, 905, 'sello');
     this.sello2.body.allowGravity = false;
     this.physics.add.overlap(this.tate, this.sello2, () => this.recogerSello(1, this.sello2, 'Sello II (Ciudad de las Lágrimas)'));
 
-    // --------------------------------------------------
-    // 4. CAVERNAS DE CRISTAL (Este — Jefes #21..#27)
-    // --------------------------------------------------
+    // 4. CAVERNAS DE CRISTAL
     corredor(5500, 7450, 1140, 'bCian', 0x285e61, 0x4fd1c5, true);
     chimenea(7350, 1780, 4, 'pCian', 0x285e61, 0x4fd1c5);
     corredor(5500, 8450, 1840, 'bCian', 0x285e61, 0x4fd1c5, true);
     chimenea(5750, 2420, 4, 'pCian', 0x285e61, 0x4fd1c5);
     corredor(5600, 8350, 2480, 'bCian', 0x285e61, 0x4fd1c5, true);
-    // Chimenea superior derecha hacia el Mineral Miaucero y la Cumbre
     chimenea(8150, 1760, 6, 'pCian', 0x285e61, 0x4fd1c5);
     corredor(7650, 8450, 860, 'bCian', 0x285e61, 0x4fd1c5, false);
 
     this.bancos.create(5650, 1810, 'banco');
 
-    // ORBE DOBLE SALTO
     this.orbeDobleSalto = this.physics.add.sprite(6550, 1785, 'orbe');
     this.orbeDobleSalto.body.allowGravity = false;
     this.add.text(6550, 1750, 'Reliquia: Doble Salto (355 px)', { fontSize: '11px', fill: '#90cdf4' }).setOrigin(0.5);
@@ -721,37 +743,30 @@ class LaberintoDefinitivoScene extends Phaser.Scene {
       this.mostrarDialogo('¡DOBLE SALTO OBTENIDO! Salto máximo aumentado a 355 px.');
     });
 
-    // MINERAL MIAUCERO
-    this.miauceroItem = this.physics.add.sprite(7750, 805, 'orbe').setTint(0x63b3ed);
+    this.miauceroItem = this.physics.add.sprite(7750, 805, 'orbe').setTint(0xf6e05e);
     this.miauceroItem.body.allowGravity = false;
-    this.add.text(7750, 770, 'Mineral Miaucero', { fontSize: '11px', fill: '#63b3ed' }).setOrigin(0.5);
+    this.add.text(7750, 770, 'Mineral Miaucero (Desbloquea Niv. 10-20)', { fontSize: '11px', fill: '#f6e05e' }).setOrigin(0.5);
     this.physics.add.overlap(this.tate, this.miauceroItem, () => {
       this.miauceroItem.destroy();
       AudioRetro.curar();
       estadoTate.tieneMiaucero = true;
-      this.mostrarDialogo('¡MINERAL MIAUCERO OBTENIDO! Llévalo al Yunque Miau de la Ciudad (50 🪙).');
+      this.mostrarDialogo('¡MINERAL MIAUCERO OBTENIDO! Ahora puedes forjar tu espada del Nivel 10 al 20 en el Yunque Miau.');
     });
 
-    // --------------------------------------------------
-    // 5. NIDO PROFUNDO — OSCURIDAD (Suroeste — Jefes #28..#32)
-    // --------------------------------------------------
+    // 5. NIDO PROFUNDO
     chimenea(450, 2780, 6, 'pMorado', 0x322659, 0x9f7aea);
     corredor(200, 2750, 2860, 'bMorado', 0x322659, 0x9f7aea, true);
     chimenea(2550, 3580, 5, 'pMorado', 0x322659, 0x9f7aea);
     corredor(200, 2850, 3660, 'bMorado', 0x322659, 0x9f7aea, true);
-    // Suelo base continuo de seguridad (evita volver a quedar atrapado en el fondo)
     corredor(100, 3150, 4450, 'bMorado', 0x322659, 0x9f7aea, false);
     chimenea(1450, 4380, 5, 'pMorado', 0x322659, 0x9f7aea);
     this.bancos.create(350, 3630, 'banco');
 
-    // SELLO III
     this.sello3 = this.physics.add.sprite(340, 4395, 'sello');
     this.sello3.body.allowGravity = false;
     this.physics.add.overlap(this.tate, this.sello3, () => this.recogerSello(2, this.sello3, 'Sello III (Nido Profundo)'));
 
-    // --------------------------------------------------
-    // 6. EL ABISMO & EL MICHIFERNO (Sur — Jefes #33..#39)
-    // --------------------------------------------------
+    // 6. EL ABISMO & EL MICHIFERNO
     corredor(3200, 6200, 3150, 'bRojo', 0x742a2a, 0xf6ad55, true);
     chimenea(6100, 3850, 5, 'pRojo', 0x742a2a, 0xf6ad55);
     corredor(3200, 8450, 3920, 'bRojo', 0x742a2a, 0xf6ad55, true);
@@ -759,7 +774,6 @@ class LaberintoDefinitivoScene extends Phaser.Scene {
     corredor(3200, 8550, 4760, 'bRojo', 0x742a2a, 0xf6ad55, true);
     this.bancos.create(3350, 3890, 'banco');
 
-    // ORBE BOLITA DE MIAUCERO [X]
     this.orbeBolita = this.physics.add.sprite(4650, 3095, 'orbe').setTint(0xd6bcfa);
     this.orbeBolita.body.allowGravity = false;
     this.add.text(4650, 3060, 'Reliquia Oscura: Bolita Miaucero [X]', { fontSize: '11px', fill: '#d6bcfa' }).setOrigin(0.5);
@@ -770,17 +784,13 @@ class LaberintoDefinitivoScene extends Phaser.Scene {
       this.mostrarDialogo('¡BOLITA DEL ABISMO OBTENIDA! Pulsa [X] para rodar invulnerable.');
     });
 
-    // SELLO IV
     this.sello4 = this.physics.add.sprite(8350, 4705, 'sello');
     this.sello4.body.allowGravity = false;
     this.physics.add.overlap(this.tate, this.sello4, () => this.recogerSello(3, this.sello4, 'Sello IV (Michiferno)'));
 
-    // --------------------------------------------------
-    // 7. CUMBRE CELESTIAL — BLINDADA CONTRA SKIPS (Jefe #40)
-    // --------------------------------------------------
+    // 7. CUMBRE CELESTIAL — BLINDADA CONTRA SKIPS
     chimenea(8250, 820, 2, 'pOro', 0xb7791f, 0xf6e05e);
 
-    // Muro sellado desde el techo (Y=0) hasta la puerta (imposible de saltar)
     for (let yMuro = 60; yMuro <= 380; yMuro += 220) {
       this.plataformas.create(7750, yMuro, 'puertaCielo');
     }
@@ -796,16 +806,14 @@ class LaberintoDefinitivoScene extends Phaser.Scene {
     corredor(6500, 6800, 360, 'pOro', 0xb7791f, 0xf6e05e, false);
 
     // ==================================================
-    // LOS 40 GUARDIANES ÚNICOS CON SPRITES Y ANIMACIONES POR BIOMA
+    // LOS 40 GUARDIANES (HP ESCALADO PARA LOS 20 NIVELES DE ESPADA)
     // ==================================================
     const lista39Guardianes = [
-      // Bioma 1: Acantilados (g_piedra)
       { x: 950, y: 420, tex: 'g_piedra', n: 'Centinela de Piedra' },
       { x: 1320, y: 420, tex: 'g_piedra', n: 'Gárgola del Viento' },
       { x: 1750, y: 120, tex: 'g_piedra', n: 'Vigía de la Atalaya' },
       { x: 2250, y: 120, tex: 'g_piedra', n: 'Coloso Gris' },
       { x: 1950, y: 500, tex: 'g_piedra', n: 'Guardián del Desfiladero' },
-      // Bioma 2: Sendero Verde (g_verde)
       { x: 650, y: 1120, tex: 'g_verde', n: 'Espectro Musgoso' },
       { x: 1150, y: 1120, tex: 'g_verde', n: 'Espina Viva' },
       { x: 850, y: 1460, tex: 'g_verde', n: 'Cazador de Zarzas' },
@@ -813,7 +821,6 @@ class LaberintoDefinitivoScene extends Phaser.Scene {
       { x: 1250, y: 1760, tex: 'g_verde', n: 'Caballero Hoja' },
       { x: 1750, y: 1760, tex: 'g_verde', n: 'Eco del Bosque' },
       { x: 2020, y: 1760, tex: 'g_verde', n: 'Señor Verdor' },
-      // Bioma 3: Ciudad de las Lágrimas (g_azul)
       { x: 3000, y: 900, tex: 'g_azul', n: 'Inquisidor de Lágrimas' },
       { x: 3750, y: 900, tex: 'g_azul', n: 'Centinela Lluvia' },
       { x: 3150, y: 1400, tex: 'g_azul', n: 'Torre de Acero' },
@@ -822,7 +829,6 @@ class LaberintoDefinitivoScene extends Phaser.Scene {
       { x: 3100, y: 2000, tex: 'g_azul', n: 'Capitán Guardia' },
       { x: 3950, y: 2000, tex: 'g_azul', n: 'Alabardero Azul' },
       { x: 4750, y: 2000, tex: 'g_azul', n: 'Archiduque de la Lluvia' },
-      // Bioma 4: Cavernas de Cristal (g_cristal)
       { x: 5950, y: 1080, tex: 'g_cristal', n: 'Titán de Cristal' },
       { x: 6950, y: 1080, tex: 'g_cristal', n: 'Prisma Oscuro' },
       { x: 6100, y: 1780, tex: 'g_cristal', n: 'Gólem de Cuarzo' },
@@ -830,13 +836,11 @@ class LaberintoDefinitivoScene extends Phaser.Scene {
       { x: 6250, y: 2420, tex: 'g_cristal', n: 'Minero Espectral' },
       { x: 7650, y: 2420, tex: 'g_cristal', n: 'Señor del Cuarzo' },
       { x: 8150, y: 800, tex: 'g_cristal', n: 'Custodio del Miaucero' },
-      // Bioma 5: Nido Profundo (g_sombra)
       { x: 950, y: 2800, tex: 'g_sombra', n: 'Tejedor de Sombras' },
       { x: 2150, y: 2800, tex: 'g_sombra', n: 'Bestia Ciega' },
       { x: 1150, y: 3600, tex: 'g_sombra', n: 'Viuda Sombría' },
       { x: 2250, y: 3600, tex: 'g_sombra', n: 'Acechador Abisal' },
       { x: 850, y: 4390, tex: 'g_sombra', n: 'Horror del Nido' },
-      // Bioma 6: Abismo & Michiferno (g_fuego)
       { x: 3850, y: 3090, tex: 'g_fuego', n: 'Forjador Ígneo' },
       { x: 5450, y: 3090, tex: 'g_fuego', n: 'Demonio de Ceniza' },
       { x: 4350, y: 3860, tex: 'g_fuego', n: 'Señor del Magma' },
@@ -854,23 +858,25 @@ class LaberintoDefinitivoScene extends Phaser.Scene {
       g.setCollideWorldBounds(true);
       g.id = id;
       g.nombre = `Guardián #${id}: ${info.n}`;
-      g.vida = 115 + id * 3;
+      // HP escalado progresivamente de 120 hasta 45,000 según zona
+      g.vida = Math.floor(100 + Math.pow(id, 2.85));
       g.vidaMax = g.vida;
       g.esSupremo = false;
       g.aturdido = false;
     });
 
-    // JEFE #40: SERAFÍN DE LA LLAMA AZUL
+    // JEFE #40: SERAFÍN DE LA LLAMA AZUL — 1,000,000 HP EN 3 FASES
     if (!estadoTate.jefesDerrotados.has(40)) {
       const serafin = this.guardianes.create(6350, 560, 'serafin_0');
       serafin.play('serafin_anim');
       serafin.setCollideWorldBounds(true);
       serafin.body.allowGravity = false;
       serafin.id = 40;
-      serafin.nombre = 'JEFE #40: SERAFÍN DE LA LLAMA AZUL';
-      serafin.vida = 380;
-      serafin.vidaMax = 380;
+      serafin.nombre = 'SERAFÍN DE LA LLAMA AZUL';
+      serafin.vida = 1000000;
+      serafin.vidaMax = 1000000;
       serafin.esSupremo = true;
+      serafin.fase = 1;
       serafin.aturdido = false;
     }
   }
@@ -891,37 +897,70 @@ class LaberintoDefinitivoScene extends Phaser.Scene {
     }
   }
 
+  // ==================================================
+  // IA DE LOS GUARDIANES Y LAS 3 FASES DEL SERAFÍN (1,000,000 HP)
+  // ==================================================
   iniciarIAGuardianes() {
     this.time.addEvent({
-      delay: 1900,
+      delay: 1650,
       loop: true,
       callback: () => {
         if (!this.jefeActivoActual || !this.jefeActivoActual.active || this.jefeActivoActual.aturdido) return;
         const j = this.jefeActivoActual;
+
+        // Lógica de 3 Fases para el Serafín de la Llama Azul
+        if (j.esSupremo) {
+          let nuevaFase = 1;
+          if (j.vida <= 300000) nuevaFase = 3;
+          else if (j.vida <= 650000) nuevaFase = 2;
+
+          if (nuevaFase !== j.fase) {
+            j.fase = nuevaFase;
+            AudioRetro.cambioFase();
+            this.cameras.main.shake(300, 0.02);
+            if (nuevaFase === 2) {
+              j.setTint(0x63b3ed);
+              this.mostrarDialogo('⚡ ¡FASE 2: LLAMA AZUL DESATADA! El Serafín libera su poder astral.');
+            } else if (nuevaFase === 3) {
+              j.setTint(0xf56565);
+              this.mostrarDialogo('🔥 ¡FASE 3: JUICIO FINAL! El Serafín desata toda su furia celestial.');
+            }
+          }
+        }
+
         const accion = Phaser.Math.Between(1, 3);
 
         if (accion === 1) {
-          for (let i = -1; i <= 1; i++) {
+          // Abanico de proyectiles (más denso según la fase del Serafín)
+          const rango = j.esSupremo ? (j.fase === 3 ? 4 : j.fase === 2 ? 3 : 2) : 1;
+          for (let i = -rango; i <= rango; i++) {
             const p = this.proyectiles.create(j.x, j.y - 10, 'proyectil');
-            const ang = Phaser.Math.Angle.Between(j.x, j.y, this.tate.x, this.tate.y) + i * 0.28;
-            this.physics.velocityFromRotation(ang, j.esSupremo ? 315 : 260, p.body.velocity);
+            if (j.esSupremo && j.fase === 3) p.setTint(0xf6e05e);
+            const ang = Phaser.Math.Angle.Between(j.x, j.y, this.tate.x, this.tate.y) + i * 0.22;
+            const vel = j.esSupremo ? (280 + j.fase * 45) : 260;
+            this.physics.velocityFromRotation(ang, vel, p.body.velocity);
             this.time.delayedCall(2600, () => { if (p.active) p.destroy(); });
           }
         } else if (accion === 2) {
+          // Embestida o teletransporte en Fase 3
+          if (j.esSupremo && j.fase === 3) {
+            const nx = Phaser.Math.Clamp(this.tate.x + Phaser.Math.Between(-240, 240), 5850, 7550);
+            j.setPosition(nx, 460);
+          }
           const dir = this.tate.x < j.x ? -1 : 1;
           j.setFlipX(dir < 0);
-          j.setTint(0xf6e05e);
-          this.time.delayedCall(380, () => {
+          this.time.delayedCall(340, () => {
             if (!j.active || j.aturdido) return;
-            j.clearTint();
-            j.setVelocityX(dir * (j.esSupremo ? 450 : 350));
+            j.setVelocityX(dir * (j.esSupremo ? (400 + j.fase * 50) : 350));
             if (!j.esSupremo && j.body.touching.down) j.setVelocityY(-420);
-            this.time.delayedCall(880, () => { if (j.active) j.setVelocityX(0); });
+            this.time.delayedCall(820, () => { if (j.active) j.setVelocityX(0); });
           });
         } else if (j.esSupremo) {
-          for (let x = 5800; x <= 7550; x += 250) {
+          // Lluvia celestial (más intensa en Fase 2 y 3)
+          const paso = j.fase === 3 ? 170 : (j.fase === 2 ? 210 : 260);
+          for (let x = 5800; x <= 7550; x += paso) {
             const p = this.proyectiles.create(x, 210, 'proyectil');
-            p.setVelocityY(275);
+            p.setVelocityY(260 + j.fase * 35);
             this.time.delayedCall(2400, () => { if (p.active) p.destroy(); });
           }
         }
@@ -929,9 +968,6 @@ class LaberintoDefinitivoScene extends Phaser.Scene {
     });
   }
 
-  // ==================================================
-  // MAPA CARTOGRÁFICO ORGÁNICO ESTILO HALLOWNEST [M]
-  // ==================================================
   crearMapaCartograficoComplejo() {
     this.grupoMapa = this.add.container(0, 0).setScrollFactor(0).setDepth(35).setVisible(false);
     const fondo = this.add.rectangle(480, 270, 960, 540, 0x020306, 0.94);
@@ -944,7 +980,6 @@ class LaberintoDefinitivoScene extends Phaser.Scene {
     const sx = (x) => 110 + (x / 8800) * 740;
     const sy = (y) => 95 + (y / 5200) * 350;
 
-    // Dibuja cada uno de los corredores y chimeneas reales del laberinto
     this.salasMapa.forEach(s => {
       g.fillStyle(s.c, 0.85);
       g.fillRect(sx(s.x1), sy(s.y1), Math.max(4, sx(s.x2) - sx(s.x1)), Math.max(4, sy(s.y2) - sy(s.y1)));
@@ -952,7 +987,7 @@ class LaberintoDefinitivoScene extends Phaser.Scene {
       g.strokeRect(sx(s.x1), sy(s.y1), Math.max(4, sx(s.x2) - sx(s.x1)), Math.max(4, sy(s.y2) - sy(s.y1)));
     });
 
-    const pie = this.add.text(480, 472, '● Tate   |   🪑 Bancos de Guardado   |   👑 40 Guardianes + Serafín de la Llama Azul', {
+    const pie = this.add.text(480, 472, '● Tate   |   🪑 Bancos de Guardado   |   👑 40 Guardianes + Serafín (1,000,000 HP)', {
       fontSize: '11px', fill: '#cbd5e0'
     }).setOrigin(0.5);
 
@@ -1029,8 +1064,14 @@ class LaberintoDefinitivoScene extends Phaser.Scene {
       this.barraJefeFondo.setVisible(true);
       this.barraJefeVida.setVisible(true);
       this.textoJefeHUD.setVisible(true);
-      this.textoJefeHUD.setText(`${cercano.nombre} (${cercano.vida}/${cercano.vidaMax} HP)`);
-      this.barraJefeVida.width = Math.max(2, (cercano.vida / cercano.vidaMax) * 516);
+      if (cercano.esSupremo) {
+        this.textoJefeHUD.setText(`${cercano.nombre} [FASE ${cercano.fase}/3] — ${cercano.vida.toLocaleString()} / 1,000,000 HP`);
+        this.barraJefeVida.fillColor = cercano.fase === 3 ? 0xf56565 : (cercano.fase === 2 ? 0x63b3ed : 0xf6e05e);
+      } else {
+        this.textoJefeHUD.setText(`${cercano.nombre} (${cercano.vida.toLocaleString()}/${cercano.vidaMax.toLocaleString()} HP)`);
+        this.barraJefeVida.fillColor = 0xf56565;
+      }
+      this.barraJefeVida.width = Math.max(2, (cercano.vida / cercano.vidaMax) * 536);
     } else {
       this.barraJefeFondo.setVisible(false);
       this.barraJefeVida.setVisible(false);
@@ -1091,8 +1132,9 @@ class LaberintoDefinitivoScene extends Phaser.Scene {
     }
 
     this.tate.body.setGravityY(this.tate.body.velocity.y > 0 ? 450 : 0);
-    this.spriteEspada.x = this.tate.x + (this.mirandoDerecha ? 34 : -34);
+    this.spriteEspada.x = this.tate.x + (this.mirandoDerecha ? 38 : -38);
     this.spriteEspada.y = this.tate.y + 4;
+    this.spriteEspada.setFlipX(!this.mirandoDerecha);
 
     if (Phaser.Input.Keyboard.JustDown(this.keyEspada) && this.puedeAtacar && !this.enBolita) this.atacar();
     if (Phaser.Input.Keyboard.JustDown(this.keyJuzgado) && !this.cooldownJuzgado) this.usarJuzgado();
@@ -1106,7 +1148,7 @@ class LaberintoDefinitivoScene extends Phaser.Scene {
       }
     }
 
-    // Interactuar [E]
+    // Interactuar [E] con Bancos, Cartógrafo o Yunque Miau (20 Niveles)
     if (Phaser.Input.Keyboard.JustDown(this.keyInteractuar)) {
       this.bancos.children.iterate(b => {
         if (Phaser.Math.Distance.Between(this.tate.x, this.tate.y, b.x, b.y) < 70) {
@@ -1131,16 +1173,32 @@ class LaberintoDefinitivoScene extends Phaser.Scene {
         }
       }
 
+      // YUNQUE MIAU — SISTEMA DE 20 NIVELES
       if (Phaser.Math.Distance.Between(this.tate.x, this.tate.y, this.yunque.x, this.yunque.y) < 85) {
-        if (estadoTate.nivelEspada === 0 && estadoTate.tieneMiaucero && estadoTate.monedas >= 50) {
-          AudioRetro.curar();
-          estadoTate.monedas -= 50;
-          estadoTate.nivelEspada = 1;
-          this.spriteEspada.fillColor = 0x63b3ed;
-          this.actualizarHUD();
-          this.mostrarDialogo('¡ESPADA DE MIAUCERO FORJADA! Daño aumentado a 45.');
-        } else if (estadoTate.nivelEspada === 0) {
-          this.mostrarDialogo('Necesitas el Mineral Miaucero de las Cavernas y 50 Gatosolares.');
+        if (estadoTate.nivelEspada >= 20) {
+          this.mostrarDialogo('¡Tu Espada de Miaucero ya alcanzó el NIVEL 20 (MÁXIMO: 36,000 de daño)!');
+        } else {
+          const siguiente = TABLA_ESPADA[estadoTate.nivelEspada]; // índice = nivel actual (0-based para siguiente)
+          if (siguiente.nivel >= 10 && !estadoTate.tieneMiaucero) {
+            this.mostrarDialogo('Yunque Miau: "Para pasar del Nivel 9 al 10 necesitas el Mineral Miaucero de las Cavernas de Cristal."');
+          } else if (estadoTate.monedas >= siguiente.costo) {
+            AudioRetro.curar();
+            estadoTate.monedas -= siguiente.costo;
+            estadoTate.nivelEspada = siguiente.nivel;
+            if (estadoTate.nivelEspada >= 10) {
+              this.spriteEspada.setTexture('espada_miaucero');
+            }
+            this.actualizarHUD();
+            const prox = TABLA_ESPADA[estadoTate.nivelEspada];
+            this.textoYunque.setText(
+              prox
+                ? `Yunque Miau (Niv. ${estadoTate.nivelEspada}/20)\nSiguiente: ${prox.costo} 🪙 [E]`
+                : 'Yunque Miau (NIVEL 20 MÁX)'
+            );
+            this.mostrarDialogo(`⚔️ ¡Forjada ${siguiente.nombre} (Nivel ${siguiente.nivel}/20)! Daño actual: ${siguiente.dano.toLocaleString()}.`);
+          } else {
+            this.mostrarDialogo(`Necesitas ${siguiente.costo} Gatosolares para subir al Nivel ${siguiente.nivel} (tienes ${estadoTate.monedas}).`);
+          }
         }
       }
     }
@@ -1164,26 +1222,34 @@ class LaberintoDefinitivoScene extends Phaser.Scene {
 
   atacar() {
     this.puedeAtacar = false;
-    AudioRetro.espada(estadoTate.nivelEspada > 0);
+    AudioRetro.espada(estadoTate.nivelEspada);
     this.spriteEspada.setVisible(true);
-    const dano = estadoTate.nivelEspada === 0 ? 18 : 45;
+    const infoEspada = TABLA_ESPADA[estadoTate.nivelEspada - 1];
+    const dano = infoEspada.dano;
 
     this.guardianes.children.iterate(g => {
       if (!g || !g.active) return;
-      if (Phaser.Math.Distance.Between(this.spriteEspada.x, this.spriteEspada.y, g.x, g.y) < 95) {
-        const danoFinal = g.aturdido ? Math.floor(dano * 1.4) : dano;
-        g.vida -= danoFinal;
+      if (Phaser.Math.Distance.Between(this.spriteEspada.x, this.spriteEspada.y, g.x, g.y) < 105) {
+        const danoFinal = g.aturdido ? Math.floor(dano * 1.45) : dano;
+        g.vida = Math.max(0, g.vida - danoFinal);
         estadoTate.alma = Math.min(100, estadoTate.alma + 18);
         g.setTint(0xf56565);
-        this.time.delayedCall(90, () => { if (g.active) g.setTint(g.aturdido ? 0x718096 : 0xffffff); });
+        this.time.delayedCall(90, () => {
+          if (g.active) {
+            if (g.aturdido) g.setTint(0x718096);
+            else if (g.esSupremo && g.fase === 2) g.setTint(0x63b3ed);
+            else if (g.esSupremo && g.fase === 3) g.setTint(0xf56565);
+            else g.clearTint();
+          }
+        });
         this.actualizarHUD();
 
         if (g.vida <= 0) {
           estadoTate.jefesDerrotados.add(g.id);
-          // Autoguardado en suelo seguro al vencer cada Guardián
           estadoTate.bancoGuardado = { x: this.ultimoSueloSeguro.x, y: this.ultimoSueloSeguro.y };
           AudioRetro.moneda();
 
+          // Cada Guardián suelta 2 monedas de 50 = 100 Gatosolares
           for (let i = 0; i < 2; i++) {
             const m = this.monedasGrupo.create(g.x + (i * 20 - 10), g.y - 10, 'moneda');
             m.setBounce(0.5);
@@ -1198,18 +1264,18 @@ class LaberintoDefinitivoScene extends Phaser.Scene {
           if (esSupremo) {
             this.proyectiles.clear(true, true);
             const totalDerrotados = estadoTate.jefesDerrotados.size;
-            if (totalDerrotados >= 40 && estadoTate.nivelEspada === 1) {
+            if (totalDerrotados >= 40 && estadoTate.nivelEspada >= 20) {
               estadoTate.finalAlcanzado = 4; // Final Verdadero con Blanco
-            } else if (estadoTate.nivelEspada === 1) {
+            } else if (estadoTate.nivelEspada >= 10) {
               estadoTate.finalAlcanzado = 2; // Final Sueño Eterno
             } else if (estadoTate.tieneBolita) {
-              estadoTate.finalAlcanzado = 3; // Final Corrupción del Abismo (mejorado)
+              estadoTate.finalAlcanzado = 3; // Final Corrupción del Abismo
             } else {
               estadoTate.finalAlcanzado = 1; // Final Aceptación
             }
             this.time.delayedCall(900, () => this.scene.start('PantallaFinales'));
           } else {
-            this.mostrarDialogo(`¡${nombreCaido} vencido! (${estadoTate.jefesDerrotados.size}/40) — Progreso autoguardado.`);
+            this.mostrarDialogo(`¡${nombreCaido} vencido! (${estadoTate.jefesDerrotados.size}/40) — Suelta 100 🪙 y autoguarda.`);
           }
         }
       }
@@ -1234,7 +1300,11 @@ class LaberintoDefinitivoScene extends Phaser.Scene {
         g.setTint(0x718096);
         this.time.delayedCall(2200, () => {
           g.aturdido = false;
-          if (g.active) g.clearTint();
+          if (g.active) {
+            if (g.esSupremo && g.fase === 2) g.setTint(0x63b3ed);
+            else if (g.esSupremo && g.fase === 3) g.setTint(0xf56565);
+            else g.clearTint();
+          }
         });
       }
     });
@@ -1245,9 +1315,10 @@ class LaberintoDefinitivoScene extends Phaser.Scene {
   actualizarHUD() {
     const corazones = '♥ '.repeat(estadoTate.vida) + '♡ '.repeat(estadoTate.vidaMax - estadoTate.vida);
     const totalSellos = estadoTate.sellos.filter(Boolean).length;
+    const esp = TABLA_ESPADA[estadoTate.nivelEspada - 1];
     this.hudCorazones.setText(`Vida: ${corazones}`);
-    this.hudStats.setText(`Alma: ${estadoTate.alma}% | Monedas: ${estadoTate.monedas} 🪙 | Mapa: ${estadoTate.tieneMapa ? 'Sí [M]' : 'No'}`);
-    this.hudProgreso.setText(`Guardianes: ${estadoTate.jefesDerrotados.size}/40 | Sellos: ${totalSellos}/4`);
+    this.hudStats.setText(`Alma: ${estadoTate.alma}% | Monedas: ${estadoTate.monedas} 🪙 | Espada Niv.${estadoTate.nivelEspada}/20 (${esp.dano.toLocaleString()} DMG)`);
+    this.hudProgreso.setText(`Guardianes: ${estadoTate.jefesDerrotados.size}/40 | Sellos: ${totalSellos}/4 | Mapa: ${estadoTate.tieneMapa ? 'Sí [M]' : 'No'}`);
   }
 
   mostrarDialogo(msg) {
@@ -1271,19 +1342,19 @@ class PantallaFinales extends Phaser.Scene {
     const textosFinales = {
       1: {
         titulo: 'FINAL I: ACEPTACIÓN DEL EXILIO',
-        desc: 'Derrotaste al Serafín de la Llama Azul con tu espada oxidada, pero sin el poder de Miaucero ni los 40 Guardianes. Tate acepta el silencio de las ruinas y vigila Michilandia en soledad.'
+        desc: 'Derrotaste al Serafín de 1,000,000 HP sin forjar la Espada de Miaucero. Tate acepta el silencio de las ruinas y vigila Michilandia en soledad.'
       },
       2: {
         titulo: 'FINAL II: EL SUEÑO ETERNO',
-        desc: 'Con la Espada de Miaucero quebraste al Serafín, pero aún quedaban Guardianes libres en el laberinto. Tate sella el Santuario Celestial desde dentro, cayendo en un sueño infinito.'
+        desc: 'Con la Espada de Miaucero quebraste las 3 fases del Serafín, pero aún quedaban Guardianes libres o niveles por forjar. Tate sella el Santuario Celestial desde dentro.'
       },
       3: {
         titulo: 'FINAL III: CORRUPCIÓN DEL ABISMO',
-        desc: 'Venciste al Serafín usando el poder oscuro de la Bolita del Abismo sin haber purificado tu espada. Las sombras reclaman la Cumbre Celestial y coronan a Tate como Señor de la Oscuridad.'
+        desc: 'Venciste al Serafín usando el poder oscuro de la Bolita del Abismo sin purificar tu espada. Las sombras reclaman la Cumbre Celestial.'
       },
       4: {
         titulo: 'FINAL IV (VERDADERO): EL JUICIO DIVINO Y BLANCO',
-        desc: '¡40/40 GUARDIANES DERROTADOS Y ESPADA DE MIAUCERO FORJADA! La llama azul se purifica y Tate se reúne por fin con su hermano Blanco en libertad.'
+        desc: '¡40/40 GUARDIANES DERROTADOS Y ESPADA DE MIAUCERO AL NIVEL 20 MÁXIMO! El millón de HP del Serafín se purifica y Tate se reúne por fin con Blanco en libertad.'
       }
     };
 
@@ -1303,7 +1374,7 @@ class PantallaFinales extends Phaser.Scene {
       fontSize: '15px', fill: '#e2e8f0', align: 'center', lineSpacing: 8, wordWrap: { width: 820 }
     }).setOrigin(0.5);
 
-    this.add.text(480, 415, `Guardianes derrotados: ${estadoTate.jefesDerrotados.size}/40  •  Gatosolares: ${estadoTate.monedas} 🪙`, {
+    this.add.text(480, 415, `Guardianes: ${estadoTate.jefesDerrotados.size}/40  •  Espada Niv.${estadoTate.nivelEspada}/20  •  Gatosolares: ${estadoTate.monedas} 🪙`, {
       fontSize: '13px', fill: '#90cdf4'
     }).setOrigin(0.5);
 
@@ -1317,6 +1388,7 @@ class PantallaFinales extends Phaser.Scene {
 
     btn.on('pointerdown', () => {
       estadoTate.vida = 6;
+      estadoTate.nivelEspada = 1;
       estadoTate.jefesDerrotados.clear();
       estadoTate.sellos = [false, false, false, false];
       estadoTate.bancoGuardado = { x: 240, y: 420 };
