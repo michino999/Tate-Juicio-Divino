@@ -2,12 +2,12 @@
 <html lang="es">
 <head>
   <meta charset="UTF-8" />
-  <title>Tate: Juicio Divino — Edición 40 Guardianes</title>
+  <title>Tate: Juicio Divino — Edición Definitiva</title>
   <script src="https://cdn.jsdelivr.net/npm/phaser@3.80.1/dist/phaser.min.js"></script>
   <style>
     body {
       margin: 0;
-      background: #030407;
+      background: #020305;
       display: flex;
       justify-content: center;
       align-items: center;
@@ -16,9 +16,9 @@
       overflow: hidden;
     }
     canvas {
-      border: 3px solid #1e2433;
+      border: 3px solid #2d3748;
       border-radius: 8px;
-      box-shadow: 0 0 60px rgba(107, 70, 193, 0.32);
+      box-shadow: 0 0 70px rgba(99, 179, 237, 0.25);
       image-rendering: pixelated;
     }
   </style>
@@ -42,7 +42,7 @@ const AudioRetro = {
     }
   },
 
-  tocarTono(f1, f2, dur, tipo = 'square', vol = 0.06) {
+  tocarTono(f1, f2, dur, tipo = 'square', vol = 0.055) {
     if (this.silenciado || !this.ctx) return;
     const now = this.ctx.currentTime;
     const osc = this.ctx.createOscillator();
@@ -58,8 +58,8 @@ const AudioRetro = {
     osc.stop(now + dur);
   },
 
-  espada(afilada = false) { this.tocarTono(afilada ? 750 : 430, 110, 0.13, 'sawtooth', 0.07); },
-  salto(doble = false) { this.tocarTono(doble ? 300 : 190, doble ? 640 : 430, 0.14, 'square', 0.05); },
+  espada(afilada = false) { this.tocarTono(afilada ? 760 : 440, 110, 0.13, 'sawtooth', 0.07); },
+  salto(doble = false) { this.tocarTono(doble ? 310 : 195, doble ? 650 : 430, 0.14, 'square', 0.05); },
   moneda() {
     this.tocarTono(987, 987, 0.06, 'sine', 0.07);
     setTimeout(() => this.tocarTono(1318, 1318, 0.15, 'sine', 0.07), 55);
@@ -81,14 +81,14 @@ const AudioRetro = {
     setInterval(() => {
       if (this.silenciado || !this.ctx || this.ctx.state !== 'running') return;
       const freq = notas[paso % notas.length];
-      this.tocarTono(freq, freq * 0.99, 0.6, 'triangle', 0.028);
+      this.tocarTono(freq, freq * 0.99, 0.6, 'triangle', 0.025);
       paso++;
     }, 520);
   }
 };
 
 // ==========================================
-// ESTADO GLOBAL DEL JUGADOR Y LOS 40 JEFES
+// ESTADO GLOBAL DEL JUGADOR
 // ==========================================
 const estadoTate = {
   vida: 6,
@@ -96,18 +96,18 @@ const estadoTate = {
   alma: 100,
   monedas: 0,
   tieneMapa: false,
-  nivelEspada: 0, // 0 = 18 daño, 1 = 45 daño
+  nivelEspada: 0,
   tieneMiaucero: false,
   tieneDobleSalto: false,
   tieneBolita: false,
   sellos: [false, false, false, false],
-  jefesDerrotados: new Set(), // Guarda los IDs de 1..40
-  bancoGuardado: { x: 240, y: 430 },
+  jefesDerrotados: new Set(),
+  bancoGuardado: { x: 240, y: 420 },
   finalAlcanzado: null
 };
 
 // ==========================================
-// RENDERIZADOR PIXEL ART
+// GENERADOR DE SPRITES ANIMADOS PIXEL ART
 // ==========================================
 function dibujarMatrizPixel(scene, key, matriz, paleta, escala = 2) {
   if (scene.textures.exists(key)) return;
@@ -127,11 +127,13 @@ function dibujarMatrizPixel(scene, key, matriz, paleta, escala = 2) {
   g.destroy();
 }
 
-function generarArteCompleto(scene) {
-  if (scene.textures.exists('tate')) return;
+function generarArteYAnimaciones(scene) {
+  if (scene.textures.exists('tate_0')) return;
 
-  // TATE (24x18 -> 48x36 px reales; hitbox 26x34 px)
-  dibujarMatrizPixel(scene, 'tate', [
+  const palTate = { 'K': 0x0b0d12, 'G': 0x525866, 'D': 0x2d323b, 'P': 0xd8b4b8, 'W': 0xffffff, 'C': 0x3b3354, 'L': 0x554975, 'S': 0x1e1a2b };
+
+  // TATE FRAME 0 (Idle / Paso Neutro - 48x36 px)
+  dibujarMatrizPixel(scene, 'tate_0', [
     '......KK........KK......',
     '.....KPKK......KKPK.....',
     '....KPPGGKKKKKKGGPPK....',
@@ -150,9 +152,75 @@ function generarArteCompleto(scene) {
     'KCCLLCCCCCCCCCCCCCCLLCCK',
     '.KK.KCCK.KCCCCK.KCCK.KK.',
     '....KK...KK..KK...KK....'
-  ], { 'K': 0x0b0d12, 'G': 0x525866, 'D': 0x2d323b, 'P': 0xd8b4b8, 'W': 0xffffff, 'C': 0x3b3354, 'L': 0x554975, 'S': 0x1e1a2b }, 2);
+  ], palTate, 2);
 
-  // BLANCO (Para el Final Verdadero)
+  // TATE FRAME 1 (Paso Izquierdo + Capa ondeando)
+  dibujarMatrizPixel(scene, 'tate_1', [
+    '......KK........KK......',
+    '.....KPKK......KKPK.....',
+    '....KPPGGKKKKKKGGPPK....',
+    '....KPGGGGDGGDGGGGPK....',
+    '....KGGGGGDGGDGGGGGK....',
+    '....KGGGGGGGGGGGGGGK....',
+    '....KGGGGWWGGWWGGGGK....',
+    '....KGGGGWWGGWWGGGGK....',
+    '.....KGGGGPPPPGGGGK.....',
+    '......KKKKKKKKKKKK......',
+    '....KSSSSSSSSSSSSSSK....',
+    '..KKCCLLCCCCCCCCLLCCKK..',
+    '.KCCCLLCCCCCCCCCCLLCCCK.',
+    'KCCCLLCCCCCCCCCCCCLLCCCK',
+    'KCCLLCCCCCCCCCCCCCCLLCCK',
+    '.KK.KCCK..KCCK..KCCK.KK.',
+    '...KK......KK......KK...',
+    '........................'
+  ], palTate, 2);
+
+  // TATE FRAME 2 (Paso Derecho + Elevación)
+  dibujarMatrizPixel(scene, 'tate_2', [
+    '......KK........KK......',
+    '.....KPKK......KKPK.....',
+    '....KPPGGKKKKKKGGPPK....',
+    '....KPGGGGDGGDGGGGPK....',
+    '....KGGGGGDGGDGGGGGK....',
+    '....KGGGGGGGGGGGGGGK....',
+    '....KGGGGWWGGWWGGGGK....',
+    '....KGGGGWWGGWWGGGGK....',
+    '.....KGGGGPPPPGGGGK.....',
+    '......KKKKKKKKKKKK......',
+    '.....KSSSSSSSSSSSSK.....',
+    '....KCCLLCCCCCCLLCCK....',
+    '...KCCLLCCCCCCCCLLCCK...',
+    '..KCCLLCCCCCCCCCCLLCCK..',
+    '..KCCLLCCCCCCCCCCLLCCK..',
+    '...KK..KCCK..KCCK..KK...',
+    '.......KK......KK.......',
+    '........................'
+  ], palTate, 2);
+
+  // TATE FRAME SALTO (Capa extendida)
+  dibujarMatrizPixel(scene, 'tate_jump', [
+    '......KK........KK......',
+    '.....KPKK......KKPK.....',
+    '....KPPGGKKKKKKGGPPK....',
+    '....KPGGGGDGGDGGGGPK....',
+    '....KGGGGGDGGDGGGGGK....',
+    '....KGGGGGGGGGGGGGGK....',
+    '....KGGGGWWGGWWGGGGK....',
+    '....KGGGGWWGGWWGGGGK....',
+    '.....KGGGGPPPPGGGGK.....',
+    '......KKKKKKKKKKKK......',
+    '...KKSSSSSSSSSSSSSSKK...',
+    '.KKCCCLLCCCCCCCCLLCCCKK.',
+    'KCCCCLLCCCCCCCCCCLLCCCCK',
+    '.KKKKCCK..KCCK..KCCKKKK.',
+    '....KK.....KK.....KK....',
+    '........................',
+    '........................',
+    '........................'
+  ], palTate, 2);
+
+  // BLANCO (Final Verdadero)
   dibujarMatrizPixel(scene, 'blanco', [
     '......KK........KK......',
     '.....KPKK......KKPK.....',
@@ -171,7 +239,7 @@ function generarArteCompleto(scene) {
     '.........KK..KK.........'
   ], { 'K': 0x1a202c, 'W': 0xf7fafc, 'G': 0xcbd5e0, 'P': 0xfed7e2, 'Y': 0xf6e05e, 'C': 0xbee3f8, 'L': 0xebf8ff, 'O': 0xd69e2e }, 2);
 
-  // BOLITA DE MIAUCERO
+  // BOLITA MIAUCERO
   dibujarMatrizPixel(scene, 'bolitaTate', [
     '....KKKKKKKK....',
     '..KKLLLLLLLLKK..',
@@ -198,54 +266,93 @@ function generarArteCompleto(scene) {
     '.......KK......KK.......'
   ], { 'K': 0x0b0d12, 'O': 0xd69e2e, 'Y': 0xf6e05e, 'C': 0x744210, 'P': 0xfefcbf, 'W': 0xffffff }, 3);
 
-  // GUARDIÁN DE BIOMA (Jefes 1..39)
-  dibujarMatrizPixel(scene, 'guardianJefe', [
-    '.....KK..........KK.....',
-    '....KAAK........KAAK....',
-    '...KAAAAKKKKKKKKAAAAK...',
-    '..KAAAAAAAAAAAAAAAAAAK..',
-    '.KAAMMMRRRRMMRRRRMMMaAK.',
-    '.KAAMMMRRRRMMRRRRMMMaAK.',
-    '..KAAAAAAAAAAAAAAAAAAK..',
-    '...KKKKKKKKKKKKKKKKKK...',
-    '.KKCCCCCCCCCCCCCCCCCCKK.',
-    'KCCBBBBMMMMMMMMMMBBBBCCK',
-    'KCCBBBBMMMMMMMMMMBBBBCCK',
-    '.KK.KMMK..KMMK..KMMK.KK.',
-    '....KKKK..KKKK..KKKK....'
-  ], { 'K': 0x090b10, 'A': 0x718096, 'M': 0x4a5568, 'a': 0xa0aec0, 'R': 0xf56565, 'C': 0x553c9a, 'B': 0x322659 }, 3);
+  // ==================================================
+  // 6 TIPOS DE GUARDIANES ÚNICOS POR BIOMA (2 FRAMES C/U)
+  // ==================================================
+  const crearParGuardian = (prefijo, pal) => {
+    dibujarMatrizPixel(scene, `${prefijo}_0`, [
+      '....KK............KK....',
+      '...KAAK..........KAAK...',
+      '..KAAAAKKKKKKKKKKAAAAK..',
+      '.KAAAAAAAAAAAAAAAAAAAAK.',
+      'KAAMMMRRRRMMMMRRRRMMMaAK',
+      'KAAMMMRRRRMMMMRRRRMMMaAK',
+      '.KAAAAAAAAAAAAAAAAAAAAK.',
+      '..KKKKKKKKKKKKKKKKKKKK..',
+      '.KKCCCCCCCCCCCCCCCCCCKK.',
+      'KCCBBBBMMMMMMMMMMBBBBCCK',
+      'KCCBBBBMMMMMMMMMMBBBBCCK',
+      '.KK.KMMK..KMMK..KMMK.KK.',
+      '....KKKK..KKKK..KKKK....'
+    ], pal, 3);
 
-  // JEFE #40: EL JUICIO SUPREMO
-  dibujarMatrizPixel(scene, 'jefeSupremo', [
+    dibujarMatrizPixel(scene, `${prefijo}_1`, [
+      '........................',
+      '....KK............KK....',
+      '...KAAK..........KAAK...',
+      '..KAAAAKKKKKKKKKKAAAAK..',
+      '.KAAAAAAAAAAAAAAAAAAAAK.',
+      'KAAMMMRRRRMMMMRRRRMMMaAK',
+      'KAAMMMRRRRMMMMRRRRMMMaAK',
+      '.KAAAAAAAAAAAAAAAAAAAAK.',
+      'KKCCCCCCCCCCCCCCCCCCCCKK',
+      'KCCBBBBMMMMMMMMMMBBBBCCK',
+      '.KK.KMMK..KMMK..KMMK.KK.',
+      '...KKKK....KK....KKKK...',
+      '........................'
+    ], pal, 3);
+  };
+
+  // 1. Centinela de Piedra (Acantilados)
+  crearParGuardian('g_piedra', { 'K': 0x090b10, 'A': 0x718096, 'M': 0x4a5568, 'a': 0xa0aec0, 'R': 0x63b3ed, 'C': 0x2d3748, 'B': 0x1a202c });
+  // 2. Espectro Musgoso (Sendero Verde)
+  crearParGuardian('g_verde', { 'K': 0x06140c, 'A': 0x2f855a, 'M': 0x22543d, 'a': 0x68d391, 'R': 0xf6e05e, 'C': 0x276749, 'B': 0x1c4532 });
+  // 3. Inquisidor de Lágrimas (Ciudad)
+  crearParGuardian('g_azul', { 'K': 0x07111e, 'A': 0x3182ce, 'M': 0x2b6cb0, 'a': 0x90cdf4, 'R': 0xebf8ff, 'C': 0x2c5282, 'B': 0x1a365d });
+  // 4. Titán de Cristal (Cavernas)
+  crearParGuardian('g_cristal', { 'K': 0x0a191e, 'A': 0x38b2ac, 'M': 0x285e61, 'a': 0x81e6d9, 'R': 0xd6bcfa, 'C': 0x319795, 'B': 0x234e52 });
+  // 5. Tejedor de Sombras (Nido Profundo)
+  crearParGuardian('g_sombra', { 'K': 0x07040d, 'A': 0x553c9a, 'M': 0x322659, 'a': 0x9f7aea, 'R': 0xf56565, 'C': 0x44337a, 'B': 0x1a1033 });
+  // 6. Forjador Ígneo (Michiferno)
+  crearParGuardian('g_fuego', { 'K': 0x1a0404, 'A': 0xdd6b20, 'M': 0x9c4221, 'a': 0xf6ad55, 'R': 0xfefcbf, 'C': 0xc53030, 'B': 0x742a2a });
+
+  // ==================================================
+  // JEFE #40: SERAFÍN DE LA LLAMA AZUL (2 FRAMES ANIMADOS)
+  // ==================================================
+  const palSerafin = { 'K': 0x090b10, 'Y': 0xf6e05e, 'O': 0xd69e2e, 'W': 0xffffff, 'B': 0x63b3ed, 'C': 0xbee3f8, 'A': 0x2b6cb0 };
+  dibujarMatrizPixel(scene, 'serafin_0', [
     '..........KKKK..........',
     '........KKYYYYKK........',
-    '.......KYYYYYYYYK.......',
-    '......KYYWWWWWWYYK......',
-    '.KKKK.KYYWBBBBWYYK.KKKK.',
-    'KWWWWKKYYWWWWWWYYKKWWWWK',
-    '.KWWWWWWYYYYYYYYWWWWWWK.',
-    '...KWWYYYYOOOOYYYYWWK...',
-    '.....KPPPPYYYYPPPPK.....',
-    '......KPPPPPPPPPPK......',
-    '........KPPPPPPK........',
-    '..........KKKK..........'
-  ], { 'K': 0x090b10, 'W': 0xffffff, 'Y': 0xf6e05e, 'O': 0xd69e2e, 'B': 0x90cdf4, 'P': 0xd6bcfa }, 4);
+    '.KKKK..KYYYYYYYYK..KKKK.',
+    'KYYYYKKYYWWBBWWYYKKYYYYK',
+    'KYYYYYYYYWWWWWWYYYYYYYYK',
+    '.KYYYYYYOOOOOOOOYYYYYYK.',
+    '..KKKYYYYYBBBBYYYYYKKK..',
+    '.KOOOKYYYYYYYYYYYYKBBBK.',
+    '.KOOOKYYAAAAAAAAYYKBBBK.',
+    '.KOOOKYYAAAAAAAAYYKCCCK.',
+    '..KKK...KYY..YYK...KCK..',
+    '........KKK..KKK....K...'
+  ], palSerafin, 4);
 
-  // ENEMIGOS MENORES
-  dibujarMatrizPixel(scene, 'sombra', [
-    '.....PP........PP...',
-    '....PKKP......PKKP..',
-    '...PKKKKPPPPPPKKKKP.',
-    '.PKKKKKWWKKKKWWKKKKP',
-    '.PKKKKKWWKKKKWWKKKKP',
-    '..PKKKKKKKKKKKKKKKKP',
-    '...PKKKKPPKKKKPPKKP.',
-    '....PKKP..PKKP..PKP.'
-  ], { 'P': 0x44337a, 'K': 0x07080c, 'W': 0xffffff }, 2);
+  dibujarMatrizPixel(scene, 'serafin_1', [
+    '........................',
+    '..........KKKK..........',
+    '........KKYYYYKK........',
+    'KKKK...KYYYYYYYYK...KKKK',
+    'KYYYYKKYYWWBBWWYYKKYYYYK',
+    '.KYYYYYYYWWWWWWYYYYYYYK.',
+    '..KYYYYYOOOOOOOOYYYYYK..',
+    '...KKYYYYYBBBBYYYYYKK...',
+    '.KOOOKYYYYYYYYYYYYKCCCK.',
+    '.KOOOKYYAAAAAAAAYYKBBBK.',
+    '..KKK..KYY....YYK..KCK..',
+    '.......KKK....KKK...K...'
+  ], palSerafin, 4);
 
   const g = scene.make.graphics({ add: false });
 
-  // Bloques de suelo largo (160x26) y plataformas de parkour estrechas (96x22)
+  // Bloques largos (160x26) y estrechos (96x22)
   const crearBloques = (key, keyPeq, fill, stroke, top) => {
     g.fillStyle(fill); g.fillRect(0, 0, 160, 26);
     g.lineStyle(2, stroke); g.strokeRect(1, 1, 158, 24);
@@ -265,26 +372,30 @@ function generarArteCompleto(scene) {
   crearBloques('bRojo', 'pRojo', 0x2d0a0a, 0x742a2a, 0xdd6b20);
   crearBloques('bOro', 'pOro', 0xedf2f7, 0xd69e2e, 0xf6e05e);
 
-  // Peligro (Pinchos/Magma)
+  // Muros verticales para laberinto cerrado (28x220)
+  g.fillStyle(0x11151f); g.fillRect(0, 0, 28, 220);
+  g.lineStyle(2, 0x4a5568); g.strokeRect(1, 1, 26, 218);
+  g.generateTexture('muroV', 28, 220); g.clear();
+
+  // Pinchos/Lava
   g.fillStyle(0xe53e3e); g.fillRect(0, 6, 160, 18);
   g.fillStyle(0xf6e05e); g.fillRect(0, 0, 160, 5);
   g.generateTexture('peligro', 160, 24); g.clear();
 
-  // Banco de descanso
+  // Banco, Sello, Puerta, Moneda, Orbe, Yunque, Proyectil
   g.fillStyle(0x4a5568); g.fillRect(4, 14, 52, 8);
   g.fillRect(10, 22, 6, 10); g.fillRect(44, 22, 6, 10);
   g.lineStyle(2, 0xcbd5e0); g.strokeRect(6, 4, 48, 10);
   g.generateTexture('banco', 60, 32); g.clear();
 
-  // Sello, Puerta, Moneda, Orbe, Yunque, Proyectil
   g.fillStyle(0xd69e2e, 0.3); g.fillCircle(16, 16, 16);
   g.lineStyle(3, 0xf6e05e); g.strokeCircle(16, 16, 11);
   g.fillStyle(0xfefcbf); g.fillCircle(16, 16, 5);
   g.generateTexture('sello', 32, 32); g.clear();
 
-  g.fillStyle(0x2d3748); g.fillRect(0, 0, 32, 180);
-  g.lineStyle(3, 0xf6e05e); g.strokeRect(2, 2, 28, 176);
-  g.generateTexture('puertaCielo', 32, 180); g.clear();
+  g.fillStyle(0x2d3748); g.fillRect(0, 0, 32, 220);
+  g.lineStyle(3, 0xf6e05e); g.strokeRect(2, 2, 28, 216);
+  g.generateTexture('puertaCielo', 32, 220); g.clear();
 
   g.fillStyle(0xd69e2e); g.fillCircle(7, 7, 7);
   g.fillStyle(0xf6e05e); g.fillCircle(7, 7, 4);
@@ -297,11 +408,29 @@ function generarArteCompleto(scene) {
   g.fillStyle(0x4a5568); g.fillRect(4, 8, 40, 12); g.fillRect(14, 20, 20, 14);
   g.generateTexture('yunque', 48, 34); g.clear();
 
-  g.fillStyle(0xf56565); g.fillRect(0, 0, 14, 14);
-  g.fillStyle(0xfefcbf); g.fillRect(3, 3, 8, 8);
+  g.fillStyle(0x63b3ed); g.fillRect(0, 0, 14, 14);
+  g.fillStyle(0xffffff); g.fillRect(3, 3, 8, 8);
   g.generateTexture('proyectil', 14, 14); g.clear();
 
   g.destroy();
+
+  // Registrar animaciones en Phaser
+  if (!scene.anims.exists('tate_caminar')) {
+    scene.anims.create({
+      key: 'tate_caminar',
+      frames: [{ key: 'tate_1' }, { key: 'tate_0' }, { key: 'tate_2' }, { key: 'tate_0' }],
+      frameRate: 10,
+      repeat: -1
+    });
+    ['g_piedra', 'g_verde', 'g_azul', 'g_cristal', 'g_sombra', 'g_fuego', 'serafin'].forEach(pref => {
+      scene.anims.create({
+        key: `${pref}_anim`,
+        frames: [{ key: `${pref}_0` }, { key: `${pref}_1` }],
+        frameRate: 4,
+        repeat: -1
+      });
+    });
+  }
 }
 
 // ==========================================
@@ -313,32 +442,34 @@ class PantallaInicio extends Phaser.Scene {
   }
 
   preload() {
-    generarArteCompleto(this);
+    generarArteYAnimaciones(this);
   }
 
   create() {
-    this.cameras.main.setBackgroundColor('#040508');
+    this.cameras.main.setBackgroundColor('#030407');
     const g = this.add.graphics();
     g.lineStyle(3, 0x4a5568); g.strokeRect(24, 20, 912, 500);
 
-    this.add.image(480, 165, 'tate').setScale(2.3);
-    this.add.text(480, 260, 'TATE: JUICIO DIVINO', {
+    const tatePreview = this.add.sprite(480, 160, 'tate_0').setScale(2.3);
+    tatePreview.play('tate_caminar');
+
+    this.add.text(480, 255, 'TATE: JUICIO DIVINO', {
       fontSize: '46px', fontStyle: 'bold', fill: '#f7fafc', stroke: '#000', strokeThickness: 6
     }).setOrigin(0.5);
 
-    this.add.text(480, 310, '40 Guardianes Imposibles • Parkour Calculado • 4 Finales', {
-      fontSize: '15px', fill: '#f6e05e'
+    this.add.text(480, 305, 'EDICIÓN DEFINITIVA — Laberinto Orgánico • 40 Guardianes Únicos • Serafín de la Llama Azul', {
+      fontSize: '14px', fill: '#f6e05e'
     }).setOrigin(0.5);
 
-    this.add.text(480, 340, 'Salto Simple: 185 px máx | Doble Salto: 355 px máx | Estatura Tate: 36 px', {
-      fontSize: '12px', fill: '#a0aec0'
+    this.add.text(480, 335, 'Autoguardado por Guardián • Muro Anti-Skip • 4 Finales Desbloqueables', {
+      fontSize: '12px', fill: '#90cdf4'
     }).setOrigin(0.5);
 
-    const btn = this.add.rectangle(480, 415, 300, 48, 0x1a202c)
+    const btn = this.add.rectangle(480, 415, 310, 48, 0x1a202c)
       .setInteractive({ useHandCursor: true })
       .setStrokeStyle(2, 0xf6e05e);
 
-    this.add.text(480, 415, 'INICIAR EL JUICIO (40 JEFES)', {
+    this.add.text(480, 415, 'ENTRAR AL REINO DEFINITIVO', {
       fontSize: '15px', fontStyle: 'bold', fill: '#f6e05e'
     }).setOrigin(0.5);
 
@@ -347,22 +478,22 @@ class PantallaInicio extends Phaser.Scene {
       AudioRetro.moneda();
       this.cameras.main.fadeOut(600, 0, 0, 0);
       this.cameras.main.once('camerafadeoutcomplete', () => {
-        this.scene.start('Laberinto40JefesScene');
+        this.scene.start('LaberintoDefinitivoScene');
       });
     });
   }
 }
 
 // ==========================================
-// ESCENA PRINCIPAL: LABERINTO + PARKOUR + 40 JEFES
+// ESCENA PRINCIPAL: LABERINTO ORGÁNICO DEFINITIVO
 // ==========================================
-class Laberinto40JefesScene extends Phaser.Scene {
+class LaberintoDefinitivoScene extends Phaser.Scene {
   constructor() {
-    super('Laberinto40JefesScene');
+    super('LaberintoDefinitivoScene');
   }
 
   preload() {
-    generarArteCompleto(this);
+    generarArteYAnimaciones(this);
   }
 
   create() {
@@ -375,16 +506,16 @@ class Laberinto40JefesScene extends Phaser.Scene {
     this.saltosRestantes = 1;
     this.mapaAbierto = false;
     this.jefeActivoActual = null;
-    this.ultimoSueloSeguro = { x: 240, y: 430 };
+    this.ultimoSueloSeguro = { x: 240, y: 420 };
 
-    // Mundo laberíntico masivo: 8400 x 4600 píxeles
-    this.physics.world.setBounds(0, 0, 8400, 4600);
-    this.cameras.main.setBounds(0, 0, 8400, 4600);
+    // Mundo laberíntico orgánico: 8800 x 5200 píxeles
+    this.physics.world.setBounds(0, 0, 8800, 5200);
+    this.cameras.main.setBounds(0, 0, 8800, 5200);
     this.cameras.main.setBackgroundColor('#05070c');
     this.cameras.main.fadeIn(600, 0, 0, 0);
 
-    // 1. CREAR TATE PRIMERO (36 px de alto, hitbox 26x34 px)
-    this.tate = this.physics.add.sprite(estadoTate.bancoGuardado.x, estadoTate.bancoGuardado.y, 'tate');
+    // 1. CREAR TATE PRIMERO
+    this.tate = this.physics.add.sprite(estadoTate.bancoGuardado.x, estadoTate.bancoGuardado.y, 'tate_0');
     this.tate.setCollideWorldBounds(true);
     this.tate.body.setSize(26, 34);
     this.tate.setDepth(6);
@@ -394,16 +525,15 @@ class Laberinto40JefesScene extends Phaser.Scene {
     this.plataformas = this.physics.add.staticGroup();
     this.peligros = this.physics.add.staticGroup();
     this.bancos = this.physics.add.staticGroup();
-    this.enemigos = this.physics.add.group();
-    this.guardianes = this.physics.add.group(); // Los 40 Jefes
+    this.guardianes = this.physics.add.group();
     this.monedasGrupo = this.physics.add.group();
     this.proyectiles = this.physics.add.group({ allowGravity: false });
 
-    // 3. CONSTRUIR LABERINTO, PARKOUR CALCULADO Y 40 JEFES
-    this.construirMundoY40Jefes();
+    // 3. CONSTRUIR LABERINTO ORGÁNICO + 40 JEFES
+    this.construirLaberintoOrganico();
 
     this.oscuridadNido = this.add.rectangle(480, 270, 960, 540, 0x020306, 0.0).setScrollFactor(0).setDepth(10);
-    this.spriteEspada = this.add.rectangle(this.tate.x + 32, this.tate.y, 40, 8, 0xb7791f).setDepth(7);
+    this.spriteEspada = this.add.rectangle(this.tate.x + 34, this.tate.y, 44, 10, 0xb7791f).setDepth(7);
     this.spriteEspada.setVisible(false);
 
     // Colisiones
@@ -413,7 +543,6 @@ class Laberinto40JefesScene extends Phaser.Scene {
         this.ultimoSueloSeguro = { x: this.tate.x, y: this.tate.y - 12 };
       }
     });
-    this.physics.add.collider(this.enemigos, this.plataformas);
     this.physics.add.collider(this.guardianes, this.plataformas);
     this.physics.add.collider(this.monedasGrupo, this.plataformas);
 
@@ -425,9 +554,6 @@ class Laberinto40JefesScene extends Phaser.Scene {
     });
 
     this.physics.add.overlap(this.tate, this.peligros, () => this.recibirDano(1, true));
-    this.physics.add.overlap(this.tate, this.enemigos, (t, e) => {
-      if (e.active && !this.enBolita) this.recibirDano(1, false, e.x);
-    });
     this.physics.add.overlap(this.tate, this.guardianes, (t, g) => {
       if (g.active && !this.enBolita && !g.aturdido) this.recibirDano(1, false, g.x);
     });
@@ -447,7 +573,7 @@ class Laberinto40JefesScene extends Phaser.Scene {
     this.keySonido = this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.S);
 
     // HUD Superior
-    this.add.image(34, 42, 'tate').setScale(0.9).setScrollFactor(0).setDepth(20);
+    this.add.image(34, 42, 'tate_0').setScale(0.9).setScrollFactor(0).setDepth(20);
     this.hudCorazones = this.add.text(68, 12, '', { fontSize: '15px', fill: '#edf2f7', fontStyle: 'bold' }).setScrollFactor(0).setDepth(20);
     this.hudStats = this.add.text(68, 34, '', { fontSize: '12px', fill: '#f6e05e' }).setScrollFactor(0).setDepth(20);
     this.hudProgreso = this.add.text(68, 52, '', { fontSize: '12px', fill: '#90cdf4', fontStyle: 'bold' }).setScrollFactor(0).setDepth(20);
@@ -459,31 +585,32 @@ class Laberinto40JefesScene extends Phaser.Scene {
       fontSize: '11px', fill: '#a0aec0'
     }).setOrigin(0.5, 0).setScrollFactor(0).setDepth(20);
 
-    // Barra dinámica para el Guardián activo (1..40)
     this.barraJefeFondo = this.add.rectangle(480, 92, 520, 14, 0x1a202c).setScrollFactor(0).setVisible(false).setDepth(20);
     this.barraJefeVida = this.add.rectangle(480, 92, 516, 10, 0xf56565).setScrollFactor(0).setVisible(false).setDepth(20);
     this.textoJefeHUD = this.add.text(480, 74, '', {
       fontSize: '12px', fontStyle: 'bold', fill: '#f6e05e'
     }).setOrigin(0.5).setScrollFactor(0).setVisible(false).setDepth(20);
 
-    // Caja de diálogo
     this.add.rectangle(480, 512, 920, 36, 0x05070c, 0.92).setScrollFactor(0).setStrokeStyle(1, 0x2d3748).setDepth(20);
-    this.dialogoTexto = this.add.text(480, 512, 'Parkour extremo calibrado a tu estatura (Salto: 185 px). Derrota a los 40 Guardianes para el Final Verdadero.', {
+    this.dialogoTexto = this.add.text(480, 512, 'Laberinto Orgánico: autoguardado al derrotar Guardianes. Reúne los 4 Sellos para abrir la Cumbre.', {
       fontSize: '12px', fill: '#edf2f7'
     }).setOrigin(0.5).setScrollFactor(0).setDepth(20);
 
-    this.crearMapaEstiloHallownest();
+    this.crearMapaCartograficoComplejo();
     this.iniciarIAGuardianes();
     this.actualizarHUD();
   }
 
   // ==================================================
-  // CONSTRUCCIÓN DE PARKOUR CALCULADO Y LOS 40 JEFES
+  // CONSTRUCCIÓN DEL LABERINTO ORGÁNICO (SIN CUADROS SIMPLES)
   // ==================================================
-  construirMundoY40Jefes() {
-    const suelo = (x1, x2, y, tex, peligroso = false) => {
+  construirLaberintoOrganico() {
+    this.salasMapa = []; // Guarda las coordenadas exactas de cada corredor para el mapa [M]
+
+    const corredor = (x1, x2, y, tex, colorMapa, bordeMapa, conPeligros = false) => {
+      this.salasMapa.push({ x1, y1: y - 160, x2, y2: y + 26, c: colorMapa, b: bordeMapa });
       for (let x = x1; x <= x2; x += 160) {
-        if (peligroso && (x % 320 === 0)) {
+        if (conPeligros && (x % 480 === 0)) {
           this.peligros.create(x, y + 4, 'peligro');
         } else {
           this.plataformas.create(x, y, tex);
@@ -491,96 +618,113 @@ class Laberinto40JefesScene extends Phaser.Scene {
       }
     };
 
-    // Escalera de parkour calculada: Δx = 240 px (máx salto 285 px), Δy = 160 px (máx salto 185 px)
-    const escaleraParkour = (xInicio, yInicio, pasos, dirX, texPeq, conPinchosDebajo = true) => {
-      for (let i = 0; i < pasos; i++) {
-        const px = xInicio + i * (235 * dirX);
-        const py = yInicio - i * 160;
+    const muro = (x, y1, y2) => {
+      for (let y = y1; y <= y2; y += 220) {
+        this.plataformas.create(x, y, 'muroV');
+      }
+    };
+
+    // Chimenea vertical en zigzag (Δy = 155 px exactos -> alcanzable con salto simple de 185 px)
+    const chimenea = (xCentro, yAbajo, niveles, texPeq, colorMapa, bordeMapa) => {
+      this.salasMapa.push({
+        x1: xCentro - 190, y1: yAbajo - niveles * 155 - 80,
+        x2: xCentro + 190, y2: yAbajo + 20, c: colorMapa, b: bordeMapa
+      });
+      for (let i = 0; i < niveles; i++) {
+        const px = xCentro + (i % 2 === 0 ? -115 : 115);
+        const py = yAbajo - i * 155;
         this.plataformas.create(px, py, texPeq);
-        if (conPinchosDebajo && i > 0) {
-          this.peligros.create(px, yInicio + 30, 'peligro');
-        }
       }
     };
 
     // --------------------------------------------------
-    // 1. ACANTILADOS DE MICHILANDIA (Jefes #1 al #5)
+    // 1. ACANTILADOS DE MICHILANDIA (Noroeste — Jefes #1..#5)
     // --------------------------------------------------
-    suelo(100, 2200, 500, 'bGris', false);
-    this.bancos.create(240, 470, 'banco');
-    this.bancos.create(2100, 470, 'banco');
-
-    this.cartografo = this.physics.add.staticSprite(640, 458, 'cartografo');
-    this.textoCartografo = this.add.text(640, 405, 'Cartógrafo Miau\nMapa del Laberinto: 40 🪙 [E]', {
+    corredor(100, 1450, 480, 'bGris', 0x2d3748, 0xa0aec0, false);
+    this.bancos.create(240, 450, 'banco');
+    this.cartografo = this.physics.add.staticSprite(620, 438, 'cartografo');
+    this.textoCartografo = this.add.text(620, 385, 'Cartógrafo Miau\nMapa del Laberinto: 40 🪙 [E]', {
       fontSize: '11px', fill: '#f6e05e', align: 'center'
     }).setOrigin(0.5);
 
-    // Parkour aéreo de Acantilados (Δy = 160 px exactos)
-    escaleraParkour(950, 340, 3, 1, 'pGris', false);
-    suelo(1680, 2200, 180, 'bGris', false);
+    // Chimenea alta de los Acantilados hacia la Atalaya Norte
+    chimenea(1380, 340, 3, 'pGris', 0x2d3748, 0xa0aec0);
+    corredor(1520, 2450, 180, 'bGris', 0x2d3748, 0xa0aec0, false);
+    muro(2480, 120, 450); // Muro divisorio hacia la Cumbre (evita paso directo)
+    corredor(1600, 2350, 560, 'bGris', 0x2d3748, 0xa0aec0, true);
+    this.bancos.create(2280, 530, 'banco');
 
     // --------------------------------------------------
-    // 2. SENDERO VERDE (Jefes #6 al #12)
+    // 2. SENDERO VERDE (Oeste Laberíntico — Jefes #6..#12)
     // --------------------------------------------------
-    suelo(200, 2300, 1150, 'bVerde', true);
-    suelo(200, 2300, 1750, 'bVerde', true);
-    escaleraParkour(450, 1590, 3, 1, 'pVerde', true);
-    escaleraParkour(1950, 1590, 3, -1, 'pVerde', true);
-    this.bancos.create(320, 1720, 'banco');
+    // Pozo de bajada desde Acantilados (X: 250)
+    chimenea(280, 1120, 4, 'pVerde', 0x22543d, 0x68d391);
+    corredor(180, 1350, 1180, 'bVerde', 0x22543d, 0x68d391, true);
+    muro(1380, 950, 1350); // Obliga a bajar al túnel inferior
+    chimenea(1150, 1740, 3, 'pVerde', 0x22543d, 0x68d391);
+    corredor(180, 2250, 1820, 'bVerde', 0x22543d, 0x68d391, true);
+    corredor(550, 1250, 1520, 'pVerde', 0x22543d, 0x68d391, false);
+    this.bancos.create(320, 1790, 'banco');
 
-    // SELLO I (Tras parkour verde)
-    this.sello1 = this.physics.add.sprite(2150, 1695, 'sello');
+    // SELLO I (Cámara escondida al este del Sendero Verde)
+    this.sello1 = this.physics.add.sprite(2150, 1765, 'sello');
     this.sello1.body.allowGravity = false;
     this.physics.add.overlap(this.tate, this.sello1, () => this.recogerSello(0, this.sello1, 'Sello I (Sendero Verde)'));
 
     // --------------------------------------------------
-    // 3. CIUDAD DE LAS LÁGRIMAS MIAU (Jefes #13 al #20)
+    // 3. CIUDAD DE LAS LÁGRIMAS MIAU (Centro — Jefes #13..#20)
     // --------------------------------------------------
-    suelo(2500, 5100, 950, 'bAzul', true);
-    suelo(2500, 5100, 1550, 'bAzul', true);
-    suelo(2500, 5100, 2150, 'bAzul', true);
-    escaleraParkour(2800, 1990, 3, 1, 'pAzul', false);
-    escaleraParkour(4700, 1390, 3, -1, 'pAzul', false);
+    chimenea(2450, 1750, 5, 'pAzul', 0x2c5282, 0x63b3ed); // Gran Torre Central
+    corredor(2600, 4350, 960, 'bAzul', 0x2c5282, 0x63b3ed, true);
+    corredor(2600, 3850, 1460, 'bAzul', 0x2c5282, 0x63b3ed, false);
+    muro(3900, 1250, 1650); // Muro de la Ciudadela
+    corredor(4050, 5350, 1340, 'bAzul', 0x2c5282, 0x63b3ed, true);
+    corredor(2600, 5250, 2060, 'bAzul', 0x2c5282, 0x63b3ed, true);
+    chimenea(4950, 1980, 4, 'pAzul', 0x2c5282, 0x63b3ed);
 
-    this.bancos.create(2650, 1520, 'banco');
-    this.bancos.create(4950, 2120, 'banco');
+    this.bancos.create(2720, 1430, 'banco');
+    this.bancos.create(5150, 2030, 'banco');
 
-    this.yunque = this.physics.add.staticSprite(3650, 1515, 'yunque');
-    this.add.text(3650, 1470, 'Yunque Miau\nForjar Espada: 50 🪙 + Miaucero [E]', {
+    this.yunque = this.physics.add.staticSprite(3550, 1425, 'yunque');
+    this.add.text(3550, 1380, 'Yunque Miau\nForjar Espada: 50 🪙 + Miaucero [E]', {
       fontSize: '11px', fill: '#63b3ed', align: 'center'
     }).setOrigin(0.5);
 
-    this.sello2 = this.physics.add.sprite(4950, 895, 'sello');
+    // SELLO II (Cámara alta de la Ciudadela)
+    this.sello2 = this.physics.add.sprite(4220, 905, 'sello');
     this.sello2.body.allowGravity = false;
     this.physics.add.overlap(this.tate, this.sello2, () => this.recogerSello(1, this.sello2, 'Sello II (Ciudad de las Lágrimas)'));
 
     // --------------------------------------------------
-    // 4. CAVERNAS DE CRISTAL (Jefes #21 al #27)
+    // 4. CAVERNAS DE CRISTAL (Este — Jefes #21..#27)
     // --------------------------------------------------
-    suelo(5300, 8100, 1150, 'bCian', true);
-    suelo(5300, 8100, 1750, 'bCian', true);
-    suelo(5300, 8100, 2350, 'bCian', true);
-    escaleraParkour(5600, 2190, 3, 1, 'pCian', true);
-    escaleraParkour(7600, 1590, 3, -1, 'pCian', true);
-    // Salto extremo hacia el Mineral Miaucero (requiere Doble Salto)
-    escaleraParkour(7200, 990, 2, 1, 'pCian', false);
+    corredor(5500, 7450, 1140, 'bCian', 0x285e61, 0x4fd1c5, true);
+    chimenea(7350, 1780, 4, 'pCian', 0x285e61, 0x4fd1c5);
+    corredor(5500, 8450, 1840, 'bCian', 0x285e61, 0x4fd1c5, true);
+    chimenea(5750, 2420, 4, 'pCian', 0x285e61, 0x4fd1c5);
+    corredor(5600, 8350, 2480, 'bCian', 0x285e61, 0x4fd1c5, true);
+    // Chimenea superior derecha hacia el Mineral Miaucero y la Cumbre
+    chimenea(8150, 1760, 6, 'pCian', 0x285e61, 0x4fd1c5);
+    corredor(7650, 8450, 860, 'bCian', 0x285e61, 0x4fd1c5, false);
 
-    this.bancos.create(5450, 1720, 'banco');
+    this.bancos.create(5650, 1810, 'banco');
 
-    this.orbeDobleSalto = this.physics.add.sprite(6300, 1695, 'orbe');
+    // ORBE DOBLE SALTO
+    this.orbeDobleSalto = this.physics.add.sprite(6550, 1785, 'orbe');
     this.orbeDobleSalto.body.allowGravity = false;
-    this.add.text(6300, 1660, 'Reliquia: Doble Salto (355 px)', { fontSize: '11px', fill: '#90cdf4' }).setOrigin(0.5);
+    this.add.text(6550, 1750, 'Reliquia: Doble Salto (355 px)', { fontSize: '11px', fill: '#90cdf4' }).setOrigin(0.5);
     this.physics.add.overlap(this.tate, this.orbeDobleSalto, () => {
       this.orbeDobleSalto.destroy();
       AudioRetro.curar();
       estadoTate.tieneDobleSalto = true;
       this.saltosRestantes = 2;
-      this.mostrarDialogo('¡DOBLE SALTO OBTENIDO! Altura máxima de salto aumentada a 355 px.');
+      this.mostrarDialogo('¡DOBLE SALTO OBTENIDO! Salto máximo aumentado a 355 px.');
     });
 
-    this.miauceroItem = this.physics.add.sprite(7440, 775, 'orbe').setTint(0x63b3ed);
+    // MINERAL MIAUCERO
+    this.miauceroItem = this.physics.add.sprite(7750, 805, 'orbe').setTint(0x63b3ed);
     this.miauceroItem.body.allowGravity = false;
-    this.add.text(7440, 740, 'Mineral Miaucero', { fontSize: '11px', fill: '#63b3ed' }).setOrigin(0.5);
+    this.add.text(7750, 770, 'Mineral Miaucero', { fontSize: '11px', fill: '#63b3ed' }).setOrigin(0.5);
     this.physics.add.overlap(this.tate, this.miauceroItem, () => {
       this.miauceroItem.destroy();
       AudioRetro.curar();
@@ -589,109 +733,145 @@ class Laberinto40JefesScene extends Phaser.Scene {
     });
 
     // --------------------------------------------------
-    // 5. NIDO PROFUNDO — OSCURIDAD (Jefes #28 al #32)
+    // 5. NIDO PROFUNDO — OSCURIDAD (Suroeste — Jefes #28..#32)
     // --------------------------------------------------
-    suelo(200, 2800, 2750, 'bMorado', true);
-    suelo(200, 2800, 3450, 'bMorado', true);
-    escaleraParkour(600, 3290, 4, 1, 'pMorado', true);
-    this.bancos.create(350, 3420, 'banco');
+    chimenea(450, 2780, 6, 'pMorado', 0x322659, 0x9f7aea);
+    corredor(200, 2750, 2860, 'bMorado', 0x322659, 0x9f7aea, true);
+    chimenea(2550, 3580, 5, 'pMorado', 0x322659, 0x9f7aea);
+    corredor(200, 2850, 3660, 'bMorado', 0x322659, 0x9f7aea, true);
+    // Suelo base continuo de seguridad (evita volver a quedar atrapado en el fondo)
+    corredor(100, 3150, 4450, 'bMorado', 0x322659, 0x9f7aea, false);
+    chimenea(1450, 4380, 5, 'pMorado', 0x322659, 0x9f7aea);
+    this.bancos.create(350, 3630, 'banco');
 
-    this.sello3 = this.physics.add.sprite(2650, 3395, 'sello');
+    // SELLO III
+    this.sello3 = this.physics.add.sprite(340, 4395, 'sello');
     this.sello3.body.allowGravity = false;
     this.physics.add.overlap(this.tate, this.sello3, () => this.recogerSello(2, this.sello3, 'Sello III (Nido Profundo)'));
 
     // --------------------------------------------------
-    // 6. EL ABISMO & EL MICHIFERNO (Jefes #33 al #39)
+    // 6. EL ABISMO & EL MICHIFERNO (Sur — Jefes #33..#39)
     // --------------------------------------------------
-    suelo(3000, 8100, 2950, 'bRojo', true);
-    suelo(3000, 8100, 3650, 'bRojo', true);
-    suelo(3000, 8100, 4350, 'bRojo', true);
-    escaleraParkour(3400, 4190, 4, 1, 'pRojo', true);
-    escaleraParkour(7400, 3490, 3, -1, 'pRojo', true);
-    this.bancos.create(3200, 3620, 'banco');
+    corredor(3200, 6200, 3150, 'bRojo', 0x742a2a, 0xf6ad55, true);
+    chimenea(6100, 3850, 5, 'pRojo', 0x742a2a, 0xf6ad55);
+    corredor(3200, 8450, 3920, 'bRojo', 0x742a2a, 0xf6ad55, true);
+    chimenea(3650, 4680, 5, 'pRojo', 0x742a2a, 0xf6ad55);
+    corredor(3200, 8550, 4760, 'bRojo', 0x742a2a, 0xf6ad55, true);
+    this.bancos.create(3350, 3890, 'banco');
 
-    this.orbeBolita = this.physics.add.sprite(4340, 3550, 'orbe').setTint(0xd6bcfa);
+    // ORBE BOLITA DE MIAUCERO [X]
+    this.orbeBolita = this.physics.add.sprite(4650, 3095, 'orbe').setTint(0xd6bcfa);
     this.orbeBolita.body.allowGravity = false;
-    this.add.text(4340, 3515, 'Reliquia: Bolita Miaucero [X]', { fontSize: '11px', fill: '#d6bcfa' }).setOrigin(0.5);
+    this.add.text(4650, 3060, 'Reliquia Oscura: Bolita Miaucero [X]', { fontSize: '11px', fill: '#d6bcfa' }).setOrigin(0.5);
     this.physics.add.overlap(this.tate, this.orbeBolita, () => {
       this.orbeBolita.destroy();
       AudioRetro.curar();
       estadoTate.tieneBolita = true;
-      this.mostrarDialogo('¡BOLITA DE MIAUCERO DESBLOQUEADA! Pulsa [X] para rodar invulnerable.');
+      this.mostrarDialogo('¡BOLITA DEL ABISMO OBTENIDA! Pulsa [X] para rodar invulnerable.');
     });
 
-    this.sello4 = this.physics.add.sprite(7900, 4295, 'sello');
+    // SELLO IV
+    this.sello4 = this.physics.add.sprite(8350, 4705, 'sello');
     this.sello4.body.allowGravity = false;
     this.physics.add.overlap(this.tate, this.sello4, () => this.recogerSello(3, this.sello4, 'Sello IV (Michiferno)'));
 
     // --------------------------------------------------
-    // 7. CUMBRE CELESTIAL — JEFE #40: EL JUICIO SUPREMO
+    // 7. CUMBRE CELESTIAL — BLINDADA CONTRA SKIPS (Jefe #40)
     // --------------------------------------------------
-    escaleraParkour(7800, 990, 2, -1, 'pOro', false);
-    this.puertaCielo = this.physics.add.staticSprite(7350, 586, 'puertaCielo');
-    this.textoPuerta = this.add.text(7350, 475, 'SANTUARIO CELESTIAL\n(Requiere los 4 Sellos)', {
+    chimenea(8250, 820, 2, 'pOro', 0xb7791f, 0xf6e05e);
+
+    // Muro sellado desde el techo (Y=0) hasta la puerta (imposible de saltar)
+    for (let yMuro = 60; yMuro <= 380; yMuro += 220) {
+      this.plataformas.create(7750, yMuro, 'puertaCielo');
+    }
+    this.puertaCielo = this.physics.add.staticSprite(7750, 560, 'puertaCielo');
+    this.textoPuerta = this.add.text(7750, 430, 'SANTUARIO CELESTIAL\n(Requiere los 4 Sellos)', {
       fontSize: '12px', fill: '#f6e05e', align: 'center'
     }).setOrigin(0.5);
     this.physics.add.collider(this.tate, this.puertaCielo);
 
-    suelo(5400, 7300, 670, 'bOro', false);
-    suelo(5750, 6050, 510, 'pOro', false); // Δy = 160 px
-    suelo(6550, 6850, 510, 'pOro', false); // Δy = 160 px
-    suelo(6150, 6450, 350, 'pOro', false); // Δy = 160 px
+    corredor(5700, 7700, 670, 'bOro', 0xb7791f, 0xf6e05e, false);
+    corredor(6050, 6350, 515, 'pOro', 0xb7791f, 0xf6e05e, false);
+    corredor(6950, 7250, 515, 'pOro', 0xb7791f, 0xf6e05e, false);
+    corredor(6500, 6800, 360, 'pOro', 0xb7791f, 0xf6e05e, false);
 
     // ==================================================
-    // GENERACIÓN DE LOS 40 JEFES GUARDIANES
+    // LOS 40 GUARDIANES ÚNICOS CON SPRITES Y ANIMACIONES POR BIOMA
     // ==================================================
-    const coordenadas39Guardianes = [
-      // Acantilados (1..5)
-      [1150, 440], [1550, 440], [1900, 440], [1420, 120], [1950, 120],
-      // Sendero Verde (6..12)
-      [750, 1090], [1350, 1090], [1950, 1090], [750, 1690], [1250, 1690], [1750, 1690], [2100, 1690],
-      // Ciudad de las Lágrimas (13..20)
-      [3000, 890], [3750, 890], [4550, 890], [3150, 1490], [4250, 1490], [3100, 2090], [3900, 2090], [4650, 2090],
-      // Cavernas de Cristal (21..27)
-      [5900, 1090], [6850, 1090], [7650, 1090], [6000, 1690], [7150, 1690], [6100, 2290], [7400, 2290],
-      // Nido Profundo (28..32)
-      [950, 2690], [1950, 2690], [950, 3390], [1650, 3390], [2350, 3390],
-      // Abismo & Michiferno (33..39)
-      [3800, 2890], [5400, 2890], [7100, 2890], [4100, 3590], [6200, 3590], [4500, 4290], [6900, 4290]
+    const lista39Guardianes = [
+      // Bioma 1: Acantilados (g_piedra)
+      { x: 950, y: 420, tex: 'g_piedra', n: 'Centinela de Piedra' },
+      { x: 1320, y: 420, tex: 'g_piedra', n: 'Gárgola del Viento' },
+      { x: 1750, y: 120, tex: 'g_piedra', n: 'Vigía de la Atalaya' },
+      { x: 2250, y: 120, tex: 'g_piedra', n: 'Coloso Gris' },
+      { x: 1950, y: 500, tex: 'g_piedra', n: 'Guardián del Desfiladero' },
+      // Bioma 2: Sendero Verde (g_verde)
+      { x: 650, y: 1120, tex: 'g_verde', n: 'Espectro Musgoso' },
+      { x: 1150, y: 1120, tex: 'g_verde', n: 'Espina Viva' },
+      { x: 850, y: 1460, tex: 'g_verde', n: 'Cazador de Zarzas' },
+      { x: 680, y: 1760, tex: 'g_verde', n: 'Raíz Maldita' },
+      { x: 1250, y: 1760, tex: 'g_verde', n: 'Caballero Hoja' },
+      { x: 1750, y: 1760, tex: 'g_verde', n: 'Eco del Bosque' },
+      { x: 2020, y: 1760, tex: 'g_verde', n: 'Señor Verdor' },
+      // Bioma 3: Ciudad de las Lágrimas (g_azul)
+      { x: 3000, y: 900, tex: 'g_azul', n: 'Inquisidor de Lágrimas' },
+      { x: 3750, y: 900, tex: 'g_azul', n: 'Centinela Lluvia' },
+      { x: 3150, y: 1400, tex: 'g_azul', n: 'Torre de Acero' },
+      { x: 4350, y: 1280, tex: 'g_azul', n: 'Duque de Lágrimas' },
+      { x: 5050, y: 1280, tex: 'g_azul', n: 'Verdugo Real' },
+      { x: 3100, y: 2000, tex: 'g_azul', n: 'Capitán Guardia' },
+      { x: 3950, y: 2000, tex: 'g_azul', n: 'Alabardero Azul' },
+      { x: 4750, y: 2000, tex: 'g_azul', n: 'Archiduque de la Lluvia' },
+      // Bioma 4: Cavernas de Cristal (g_cristal)
+      { x: 5950, y: 1080, tex: 'g_cristal', n: 'Titán de Cristal' },
+      { x: 6950, y: 1080, tex: 'g_cristal', n: 'Prisma Oscuro' },
+      { x: 6100, y: 1780, tex: 'g_cristal', n: 'Gólem de Cuarzo' },
+      { x: 7100, y: 1780, tex: 'g_cristal', n: 'Destello Letal' },
+      { x: 6250, y: 2420, tex: 'g_cristal', n: 'Minero Espectral' },
+      { x: 7650, y: 2420, tex: 'g_cristal', n: 'Señor del Cuarzo' },
+      { x: 8150, y: 800, tex: 'g_cristal', n: 'Custodio del Miaucero' },
+      // Bioma 5: Nido Profundo (g_sombra)
+      { x: 950, y: 2800, tex: 'g_sombra', n: 'Tejedor de Sombras' },
+      { x: 2150, y: 2800, tex: 'g_sombra', n: 'Bestia Ciega' },
+      { x: 1150, y: 3600, tex: 'g_sombra', n: 'Viuda Sombría' },
+      { x: 2250, y: 3600, tex: 'g_sombra', n: 'Acechador Abisal' },
+      { x: 850, y: 4390, tex: 'g_sombra', n: 'Horror del Nido' },
+      // Bioma 6: Abismo & Michiferno (g_fuego)
+      { x: 3850, y: 3090, tex: 'g_fuego', n: 'Forjador Ígneo' },
+      { x: 5450, y: 3090, tex: 'g_fuego', n: 'Demonio de Ceniza' },
+      { x: 4350, y: 3860, tex: 'g_fuego', n: 'Señor del Magma' },
+      { x: 6650, y: 3860, tex: 'g_fuego', n: 'Verdugo Carmesí' },
+      { x: 4550, y: 4700, tex: 'g_fuego', n: 'Titán del Fuego' },
+      { x: 6450, y: 4700, tex: 'g_fuego', n: 'Caballero Infernal' },
+      { x: 7850, y: 4700, tex: 'g_fuego', n: 'Heraldo del Juicio' }
     ];
 
-    const titulos = [
-      'Centinela Gris', 'Vigia del Viento', 'Acechador de Ruinas', 'Hoja de Piedra', 'Sombra Mayor',
-      'Guardián Musgoso', 'Espina Viva', 'Cazador Verde', 'Raíz Maldita', 'Caballero Hoja', 'Eco del Bosque', 'Señor Verdor',
-      'Inquisidor Azul', 'Centinela Lluvia', 'Torre de Acero', 'Gárgola Miau', 'Duque de Lágrimas', 'Verdugo Real', 'Capitán Guardia', 'Archiduque Azul',
-      'Cristal Vivo', 'Prisma Oscuro', 'Gólem de Cuarzo', 'Hongo Ancestral', 'Destello Letal', 'Minero Espectral', 'Señor del Cristal',
-      'Tejedor Oscuro', 'Bestia Ciega', 'Horrores del Nido', 'Viuda Sombría', 'Abominación',
-      'Demonio Ceniza', 'Señor Magma', 'Forjador Ígneo', 'Caballero Abisal', 'Verdugo Carmesí', 'Titán del Fuego', 'Heraldo del Juicio'
-    ];
-
-    coordenadas39Guardianes.forEach((pos, idx) => {
+    lista39Guardianes.forEach((info, idx) => {
       const id = idx + 1;
       if (estadoTate.jefesDerrotados.has(id)) return;
-      const g = this.guardianes.create(pos[0], pos[1], 'guardianJefe');
+      const g = this.guardianes.create(info.x, info.y, `${info.tex}_0`);
+      g.play(`${info.tex}_anim`);
       g.setCollideWorldBounds(true);
       g.id = id;
-      g.nombre = `Guardián #${id}: ${titulos[idx]}`;
-      g.vida = 110 + id * 3; // Escala de dificultad progresiva (113 a 227 HP)
+      g.nombre = `Guardián #${id}: ${info.n}`;
+      g.vida = 115 + id * 3;
       g.vidaMax = g.vida;
       g.esSupremo = false;
       g.aturdido = false;
-      g.baseX = pos[0];
     });
 
-    // JEFE #40: EL JUICIO SUPREMO (360 HP)
+    // JEFE #40: SERAFÍN DE LA LLAMA AZUL
     if (!estadoTate.jefesDerrotados.has(40)) {
-      const supremo = this.guardianes.create(6000, 560, 'jefeSupremo');
-      supremo.setCollideWorldBounds(true);
-      supremo.body.allowGravity = false;
-      supremo.id = 40;
-      supremo.nombre = 'JEFE #40: EL JUICIO SUPREMO (CREADOR)';
-      supremo.vida = 360;
-      supremo.vidaMax = 360;
-      supremo.esSupremo = true;
-      supremo.aturdido = false;
-      supremo.baseX = 6000;
+      const serafin = this.guardianes.create(6350, 560, 'serafin_0');
+      serafin.play('serafin_anim');
+      serafin.setCollideWorldBounds(true);
+      serafin.body.allowGravity = false;
+      serafin.id = 40;
+      serafin.nombre = 'JEFE #40: SERAFÍN DE LA LLAMA AZUL';
+      serafin.vida = 380;
+      serafin.vidaMax = 380;
+      serafin.esSupremo = true;
+      serafin.aturdido = false;
     }
   }
 
@@ -711,12 +891,9 @@ class Laberinto40JefesScene extends Phaser.Scene {
     }
   }
 
-  // ==================================================
-  // IA DE ATAQUES DE LOS 40 JEFES GUARDIANES
-  // ==================================================
   iniciarIAGuardianes() {
     this.time.addEvent({
-      delay: 1950,
+      delay: 1900,
       loop: true,
       callback: () => {
         if (!this.jefeActivoActual || !this.jefeActivoActual.active || this.jefeActivoActual.aturdido) return;
@@ -724,29 +901,27 @@ class Laberinto40JefesScene extends Phaser.Scene {
         const accion = Phaser.Math.Between(1, 3);
 
         if (accion === 1) {
-          // Disparo en abanico de 3 proyectiles hacia Tate
           for (let i = -1; i <= 1; i++) {
             const p = this.proyectiles.create(j.x, j.y - 10, 'proyectil');
             const ang = Phaser.Math.Angle.Between(j.x, j.y, this.tate.x, this.tate.y) + i * 0.28;
-            this.physics.velocityFromRotation(ang, j.esSupremo ? 310 : 260, p.body.velocity);
+            this.physics.velocityFromRotation(ang, j.esSupremo ? 315 : 260, p.body.velocity);
             this.time.delayedCall(2600, () => { if (p.active) p.destroy(); });
           }
         } else if (accion === 2) {
-          // Embestida rápida hacia Tate
           const dir = this.tate.x < j.x ? -1 : 1;
+          j.setFlipX(dir < 0);
           j.setTint(0xf6e05e);
-          this.time.delayedCall(400, () => {
+          this.time.delayedCall(380, () => {
             if (!j.active || j.aturdido) return;
             j.clearTint();
-            j.setVelocityX(dir * (j.esSupremo ? 440 : 350));
+            j.setVelocityX(dir * (j.esSupremo ? 450 : 350));
             if (!j.esSupremo && j.body.touching.down) j.setVelocityY(-420);
-            this.time.delayedCall(900, () => { if (j.active) j.setVelocityX(0); });
+            this.time.delayedCall(880, () => { if (j.active) j.setVelocityX(0); });
           });
         } else if (j.esSupremo) {
-          // Lluvia celestial exclusiva del Jefe #40
-          for (let x = 5500; x <= 7150; x += 260) {
-            const p = this.proyectiles.create(x, 220, 'proyectil');
-            p.setVelocityY(270);
+          for (let x = 5800; x <= 7550; x += 250) {
+            const p = this.proyectiles.create(x, 210, 'proyectil');
+            p.setVelocityY(275);
             this.time.delayedCall(2400, () => { if (p.active) p.destroy(); });
           }
         }
@@ -754,33 +929,30 @@ class Laberinto40JefesScene extends Phaser.Scene {
     });
   }
 
-  crearMapaEstiloHallownest() {
+  // ==================================================
+  // MAPA CARTOGRÁFICO ORGÁNICO ESTILO HALLOWNEST [M]
+  // ==================================================
+  crearMapaCartograficoComplejo() {
     this.grupoMapa = this.add.container(0, 0).setScrollFactor(0).setDepth(35).setVisible(false);
     const fondo = this.add.rectangle(480, 270, 960, 540, 0x020306, 0.94);
-    const marco = this.add.rectangle(480, 270, 880, 470, 0x090b10, 0.98).setStrokeStyle(3, 0x4a5568);
-    const titulo = this.add.text(480, 56, 'MAPA DEL LABERINTO (40 GUARDIANES) — [M] CERRAR', {
+    const marco = this.add.rectangle(480, 270, 880, 470, 0x080a0f, 0.98).setStrokeStyle(3, 0x4a5568);
+    const titulo = this.add.text(480, 56, 'MAPA CARTOGRÁFICO DEL LABERINTO — [M] CERRAR', {
       fontSize: '15px', fontStyle: 'bold', fill: '#f6e05e'
     }).setOrigin(0.5);
 
     const g = this.add.graphics();
-    const sx = (x) => 110 + (x / 8400) * 740;
-    const sy = (y) => 95 + (y / 4600) * 350;
-    const sala = (x1, y1, x2, y2, color, borde) => {
-      g.fillStyle(color, 0.85);
-      g.fillRect(sx(x1), sy(y1), sx(x2) - sx(x1), sy(y2) - sy(y1));
-      g.lineStyle(1.5, borde);
-      g.strokeRect(sx(x1), sy(y1), sx(x2) - sx(x1), sy(y2) - sy(y1));
-    };
+    const sx = (x) => 110 + (x / 8800) * 740;
+    const sy = (y) => 95 + (y / 5200) * 350;
 
-    sala(100, 160, 2250, 540, 0x2d3748, 0xa0aec0);
-    sala(200, 540, 2350, 1800, 0x22543d, 0x68d391);
-    sala(2450, 900, 5150, 2200, 0x2c5282, 0x63b3ed);
-    sala(5250, 750, 8150, 2400, 0x285e61, 0x4fd1c5);
-    sala(200, 1800, 2850, 3500, 0x322659, 0x9f7aea);
-    sala(2950, 2900, 8150, 4400, 0x742a2a, 0xf6ad55);
-    sala(5400, 320, 7400, 750, 0xb7791f, 0xf6e05e);
+    // Dibuja cada uno de los corredores y chimeneas reales del laberinto
+    this.salasMapa.forEach(s => {
+      g.fillStyle(s.c, 0.85);
+      g.fillRect(sx(s.x1), sy(s.y1), Math.max(4, sx(s.x2) - sx(s.x1)), Math.max(4, sy(s.y2) - sy(s.y1)));
+      g.lineStyle(1, s.b);
+      g.strokeRect(sx(s.x1), sy(s.y1), Math.max(4, sx(s.x2) - sx(s.x1)), Math.max(4, sy(s.y2) - sy(s.y1)));
+    });
 
-    const pie = this.add.text(480, 472, '● Tate   |   🪑 8 Bancos de Guardado   |   👑 40 Guardianes del Juicio', {
+    const pie = this.add.text(480, 472, '● Tate   |   🪑 Bancos de Guardado   |   👑 40 Guardianes + Serafín de la Llama Azul', {
       fontSize: '11px', fill: '#cbd5e0'
     }).setOrigin(0.5);
 
@@ -797,15 +969,9 @@ class Laberinto40JefesScene extends Phaser.Scene {
     this.tate.setTint(0xf56565);
 
     if (estadoTate.vida <= 0) {
-      // FINAL III: OLVIDO DEL ABISMO (Si muere sin monedas tras vencer >= 10 jefes)
-      if (estadoTate.monedas === 0 && estadoTate.jefesDerrotados.size >= 10) {
-        estadoTate.finalAlcanzado = 3;
-        this.scene.start('PantallaFinales');
-        return;
-      }
       estadoTate.vida = estadoTate.vidaMax;
       this.tate.setPosition(estadoTate.bancoGuardado.x, estadoTate.bancoGuardado.y);
-      this.mostrarDialogo('Tate cayó... Despiertas en el último Banco de Guardado.');
+      this.mostrarDialogo('Tate cayó... Despiertas en el último punto de guardado.');
     } else if (esTrampa) {
       this.tate.setPosition(this.ultimoSueloSeguro.x, this.ultimoSueloSeguro.y);
       this.tate.setVelocity(0, 0);
@@ -835,8 +1001,8 @@ class Laberinto40JefesScene extends Phaser.Scene {
         this.grupoMapa.setVisible(this.mapaAbierto);
         if (this.mapaAbierto) {
           this.marcadorTateMapa.setPosition(
-            110 + (this.tate.x / 8400) * 740,
-            95 + (this.tate.y / 4600) * 350
+            110 + (this.tate.x / 8800) * 740,
+            95 + (this.tate.y / 5200) * 350
           );
         }
       }
@@ -846,7 +1012,7 @@ class Laberinto40JefesScene extends Phaser.Scene {
       return;
     }
 
-    // Detección del Guardián más cercano (para barra de vida)
+    // Detección del Guardián más cercano
     let cercano = null;
     let distMin = 560;
     this.guardianes.children.iterate(g => {
@@ -871,39 +1037,49 @@ class Laberinto40JefesScene extends Phaser.Scene {
       this.textoJefeHUD.setVisible(false);
     }
 
-    // Detección de Bioma y Oscuridad
+    // Bioma actual
     const tx = this.tate.x;
     const ty = this.tate.y;
     let oscuro = false;
-    if (ty < 760 && tx > 5300) this.hudZona.setText('Cumbre Celestial');
-    else if (ty < 700 && tx < 2300) this.hudZona.setText('Acantilados de Michilandia');
-    else if (ty < 1850 && tx < 2400) this.hudZona.setText('Sendero Verde');
-    else if (ty < 2250 && tx < 5200) this.hudZona.setText('Ciudad de las Lágrimas');
-    else if (ty < 2450 && tx >= 5200) this.hudZona.setText('Cavernas de Cristal');
-    else if (tx < 2900) {
+    if (ty < 760 && tx > 5600) this.hudZona.setText('Cumbre Celestial');
+    else if (ty < 700 && tx < 2500) this.hudZona.setText('Acantilados de Michilandia');
+    else if (ty < 1950 && tx < 2450) this.hudZona.setText('Sendero Verde');
+    else if (ty < 2250 && tx < 5450) this.hudZona.setText('Ciudad de las Lágrimas');
+    else if (ty < 2600 && tx >= 5450) this.hudZona.setText('Cavernas de Cristal');
+    else if (tx < 3180) {
       this.hudZona.setText('Nido Profundo');
       oscuro = true;
     } else {
       this.hudZona.setText('El Abismo & Michiferno');
     }
-    this.oscuridadNido.setAlpha(oscuro ? 0.58 : 0);
+    this.oscuridadNido.setAlpha(oscuro ? 0.56 : 0);
 
-    // Movimiento horizontal (v_x = 290 px/s)
+    // Movimiento + Animaciones de Tate
     if (!this.enBolita) {
+      const enSuelo = this.tate.body.touching.down;
       if (this.cursors.left.isDown) {
         this.tate.setVelocityX(-290);
         this.mirandoDerecha = false;
         this.tate.setFlipX(true);
+        if (enSuelo) this.tate.play('tate_caminar', true);
       } else if (this.cursors.right.isDown) {
         this.tate.setVelocityX(290);
         this.mirandoDerecha = true;
         this.tate.setFlipX(false);
+        if (enSuelo) this.tate.play('tate_caminar', true);
       } else {
         this.tate.setVelocityX(0);
+        if (enSuelo) {
+          this.tate.stop();
+          this.tate.setTexture('tate_0');
+        }
+      }
+      if (!enSuelo) {
+        this.tate.stop();
+        this.tate.setTexture('tate_jump');
       }
     }
 
-    // Salto calculado (v_y = -680 px/s -> altura exacta 185 px)
     if (Phaser.Input.Keyboard.JustDown(this.cursors.up) && this.saltosRestantes > 0 && !this.enBolita) {
       AudioRetro.salto(!this.tate.body.touching.down);
       this.tate.setVelocityY(-680);
@@ -951,7 +1127,7 @@ class Laberinto40JefesScene extends Phaser.Scene {
           this.actualizarHUD();
           this.mostrarDialogo('¡Compraste el MAPA DEL LABERINTO! Pulsa [M] para verlo.');
         } else if (!estadoTate.tieneMapa) {
-          this.mostrarDialogo(`El Mapa cuesta 40 Gatosolares (tienes ${estadoTate.monedas}). Derrota Guardianes para conseguir monedas.`);
+          this.mostrarDialogo(`El Mapa cuesta 40 Gatosolares (tienes ${estadoTate.monedas}).`);
         }
       }
 
@@ -974,12 +1150,13 @@ class Laberinto40JefesScene extends Phaser.Scene {
     this.enBolita = true;
     this.cooldownBolita = true;
     AudioRetro.bolita();
+    this.tate.stop();
     this.tate.setTexture('bolitaTate');
     this.tate.setVelocityX(this.mirandoDerecha ? 580 : -580);
     this.tate.setVelocityY(0);
     this.time.delayedCall(270, () => {
       this.enBolita = false;
-      this.tate.setTexture('tate');
+      this.tate.setTexture('tate_0');
       this.tate.setVelocityX(0);
     });
     this.time.delayedCall(780, () => { this.cooldownBolita = false; });
@@ -1003,8 +1180,10 @@ class Laberinto40JefesScene extends Phaser.Scene {
 
         if (g.vida <= 0) {
           estadoTate.jefesDerrotados.add(g.id);
+          // Autoguardado en suelo seguro al vencer cada Guardián
+          estadoTate.bancoGuardado = { x: this.ultimoSueloSeguro.x, y: this.ultimoSueloSeguro.y };
           AudioRetro.moneda();
-          // Suelta 20 Gatosolares
+
           for (let i = 0; i < 2; i++) {
             const m = this.monedasGrupo.create(g.x + (i * 20 - 10), g.y - 10, 'moneda');
             m.setBounce(0.5);
@@ -1023,12 +1202,14 @@ class Laberinto40JefesScene extends Phaser.Scene {
               estadoTate.finalAlcanzado = 4; // Final Verdadero con Blanco
             } else if (estadoTate.nivelEspada === 1) {
               estadoTate.finalAlcanzado = 2; // Final Sueño Eterno
+            } else if (estadoTate.tieneBolita) {
+              estadoTate.finalAlcanzado = 3; // Final Corrupción del Abismo (mejorado)
             } else {
               estadoTate.finalAlcanzado = 1; // Final Aceptación
             }
             this.time.delayedCall(900, () => this.scene.start('PantallaFinales'));
           } else {
-            this.mostrarDialogo(`¡${nombreCaido} derrotado! (${estadoTate.jefesDerrotados.size}/40 Guardianes vencidos).`);
+            this.mostrarDialogo(`¡${nombreCaido} vencido! (${estadoTate.jefesDerrotados.size}/40) — Progreso autoguardado.`);
           }
         }
       }
@@ -1090,35 +1271,36 @@ class PantallaFinales extends Phaser.Scene {
     const textosFinales = {
       1: {
         titulo: 'FINAL I: ACEPTACIÓN DEL EXILIO',
-        desc: 'Venciste al Juicio Supremo con tu espada oxidada, pero sin el poder de Miaucero ni los 40 Guardianes.\nTate acepta el silencio de las ruinas y vigila Michilandia en soledad.'
+        desc: 'Derrotaste al Serafín de la Llama Azul con tu espada oxidada, pero sin el poder de Miaucero ni los 40 Guardianes. Tate acepta el silencio de las ruinas y vigila Michilandia en soledad.'
       },
       2: {
         titulo: 'FINAL II: EL SUEÑO ETERNO',
-        desc: 'Con la Espada de Miaucero quebraste al Creador, pero aún quedaban Guardianes libres en el laberinto.\nTate sella el Santuario Celestial desde dentro, cayendo en un sueño infinito.'
+        desc: 'Con la Espada de Miaucero quebraste al Serafín, pero aún quedaban Guardianes libres en el laberinto. Tate sella el Santuario Celestial desde dentro, cayendo en un sueño infinito.'
       },
       3: {
-        titulo: 'FINAL III: OLVIDO EN EL ABISMO',
-        desc: 'Sin una sola moneda y agotado tras enfrentar decenas de Guardianes, las sombras reclamaron a Tate.\nEl laberinto borra el recuerdo de su nombre.'
+        titulo: 'FINAL III: CORRUPCIÓN DEL ABISMO',
+        desc: 'Venciste al Serafín usando el poder oscuro de la Bolita del Abismo sin haber purificado tu espada. Las sombras reclaman la Cumbre Celestial y coronan a Tate como Señor de la Oscuridad.'
       },
       4: {
         titulo: 'FINAL IV (VERDADERO): EL JUICIO DIVINO Y BLANCO',
-        desc: '¡40/40 GUARDIANES DERROTADOS Y ESPADA DE MIAUCERO FORJADA!\nLa luz celestial desciende y Tate se reúne por fin con su hermano Blanco en libertad.'
+        desc: '¡40/40 GUARDIANES DERROTADOS Y ESPADA DE MIAUCERO FORJADA! La llama azul se purifica y Tate se reúne por fin con su hermano Blanco en libertad.'
       }
     };
 
     const info = textosFinales[estadoTate.finalAlcanzado || 1];
 
-    this.add.image(estadoTate.finalAlcanzado === 4 ? 420 : 480, 175, 'tate').setScale(2.3);
+    const tateFin = this.add.sprite(estadoTate.finalAlcanzado === 4 ? 420 : 480, 175, 'tate_0').setScale(2.3);
+    tateFin.play('tate_caminar');
     if (estadoTate.finalAlcanzado === 4) {
       this.add.image(540, 175, 'blanco').setScale(2.3).setFlipX(true);
     }
 
-    this.add.text(480, 275, info.titulo, {
-      fontSize: '26px', fontStyle: 'bold', fill: '#f6e05e', align: 'center'
+    this.add.text(480, 270, info.titulo, {
+      fontSize: '25px', fontStyle: 'bold', fill: '#f6e05e', align: 'center', wordWrap: { width: 840 }
     }).setOrigin(0.5);
 
     this.add.text(480, 345, info.desc, {
-      fontSize: '15px', fill: '#e2e8f0', align: 'center', lineSpacing: 8
+      fontSize: '15px', fill: '#e2e8f0', align: 'center', lineSpacing: 8, wordWrap: { width: 820 }
     }).setOrigin(0.5);
 
     this.add.text(480, 415, `Guardianes derrotados: ${estadoTate.jefesDerrotados.size}/40  •  Gatosolares: ${estadoTate.monedas} 🪙`, {
@@ -1137,7 +1319,7 @@ class PantallaFinales extends Phaser.Scene {
       estadoTate.vida = 6;
       estadoTate.jefesDerrotados.clear();
       estadoTate.sellos = [false, false, false, false];
-      estadoTate.bancoGuardado = { x: 240, y: 430 };
+      estadoTate.bancoGuardado = { x: 240, y: 420 };
       this.scene.start('PantallaInicio');
     });
   }
@@ -1156,7 +1338,7 @@ const config = {
       debug: false
     }
   },
-  scene: [PantallaInicio, Laberinto40JefesScene, PantallaFinales]
+  scene: [PantallaInicio, LaberintoDefinitivoScene, PantallaFinales]
 };
 
 new Phaser.Game(config);
