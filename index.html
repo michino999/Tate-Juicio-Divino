@@ -2,34 +2,40 @@
 <html lang="es">
 <head>
   <meta charset="UTF-8" />
-  <title>Tate: Juicio Divino — Combate Pesadilla</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Tate: Juicio Divino — Edición Suprema</title>
   <script src="https://cdn.jsdelivr.net/npm/phaser@3.80.1/dist/phaser.min.js"></script>
   <style>
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
     body {
       margin: 0;
-      background: #020305;
+      background: radial-gradient(circle at center, #0c1224 0%, #020306 100%);
       display: flex;
       justify-content: center;
       align-items: center;
       height: 100vh;
       font-family: 'Georgia', serif;
       overflow: hidden;
+      user-select: none;
     }
     canvas {
-      border: 3px solid #2d3748;
-      border-radius: 8px;
-      box-shadow: 0 0 65px rgba(99, 179, 237, 0.25);
+      border: 3px solid #d69e2e;
+      border-radius: 10px;
+      box-shadow: 0 0 85px rgba(99, 179, 237, 0.3), 0 0 30px rgba(246, 224, 94, 0.2);
       image-rendering: pixelated;
+      max-width: 100vw;
+      max-height: 100vh;
     }
   </style>
 </head>
 <body>
 <script>
 // ==========================================
-// VERIFICACIÓN EXCLUSIVA DEL CREADOR (SOLO TU NAVEGADOR)
+// 1. VERIFICACIÓN EXCLUSIVA DEL CREADOR (SOLO TU NAVEGADOR)
 // ==========================================
 const DEV_STORAGE_KEY = 'tate_dev_master_key';
 const DEV_SECRET_TOKEN = 'michino999_ok';
+const BEST_TIME_KEY = 'tate_juicio_best_time';
 
 (function verificarAccesoCreador() {
   const params = new URLSearchParams(window.location.search);
@@ -44,19 +50,20 @@ function esCreadorAutorizado() {
 }
 
 // ==========================================
-// MOTOR DE AUDIO RETRO (WEB AUDIO API)
+// 2. MOTOR DE AUDIO DINÁMICO (WEB AUDIO API)
 // ==========================================
 const AudioRetro = {
   ctx: null,
   silenciado: false,
   musicaIniciada: false,
+  faseActual: 1,
 
   iniciar() {
     if (!this.ctx) this.ctx = new (window.AudioContext || window.webkitAudioContext)();
     if (this.ctx.state === 'suspended') this.ctx.resume();
     if (!this.musicaIniciada) {
       this.musicaIniciada = true;
-      this.iniciarMusicaJefe();
+      this.iniciarMusicaAdaptativa();
     }
   },
 
@@ -76,37 +83,56 @@ const AudioRetro = {
     osc.stop(now + dur);
   },
 
-  espada() { this.tocarTono(680, 140, 0.11, 'sawtooth', 0.065); },
-  pogo() { this.tocarTono(420, 880, 0.14, 'triangle', 0.08); },
-  salto() { this.tocarTono(210, 460, 0.13, 'square', 0.045); },
-  dash() { this.tocarTono(520, 130, 0.15, 'triangle', 0.075); },
-  hechizo() {
-    this.tocarTono(340, 920, 0.22, 'sawtooth', 0.09);
-    setTimeout(() => this.tocarTono(620, 180, 0.28, 'square', 0.07), 60);
+  espada() { this.tocarTono(760, 150, 0.10, 'sawtooth', 0.06); },
+  impactoEspada() {
+    this.tocarTono(240, 95, 0.09, 'square', 0.08);
+    this.tocarTono(940, 440, 0.08, 'triangle', 0.06);
   },
-  telegrafo() { this.tocarTono(440, 660, 0.18, 'sine', 0.06); },
-  curar() { this.tocarTono(392, 784, 0.28, 'sine', 0.08); },
-  dano() { this.tocarTono(155, 42, 0.26, 'sawtooth', 0.11); },
+  pogo() { this.tocarTono(440, 980, 0.14, 'triangle', 0.085); },
+  salto() { this.tocarTono(220, 490, 0.12, 'square', 0.045); },
+  dash() { this.tocarTono(580, 140, 0.15, 'triangle', 0.075); },
+  hechizo() {
+    this.tocarTono(320, 980, 0.22, 'sawtooth', 0.095);
+    setTimeout(() => this.tocarTono(660, 190, 0.28, 'square', 0.075), 55);
+  },
+  telegrafo() { this.tocarTono(480, 720, 0.18, 'sine', 0.065); },
+  pilarLuz() { this.tocarTono(180, 640, 0.32, 'sawtooth', 0.08); },
+  curar() {
+    this.tocarTono(392, 587, 0.16, 'sine', 0.07);
+    setTimeout(() => this.tocarTono(587, 880, 0.24, 'sine', 0.08), 110);
+  },
+  dano() { this.tocarTono(160, 38, 0.28, 'sawtooth', 0.12); },
   cambioFase() {
     this.tocarTono(165, 550, 0.45, 'sawtooth', 0.11);
     setTimeout(() => this.tocarTono(220, 740, 0.55, 'square', 0.09), 140);
   },
 
-  iniciarMusicaJefe() {
-    const bajos = [110.00, 110.00, 130.81, 146.83, 110.00, 98.00, 130.81, 146.83];
+  iniciarMusicaAdaptativa() {
+    const escalaBase = [110.00, 110.00, 130.81, 146.83, 110.00, 98.00, 130.81, 146.83];
+    const escalaFuria = [110.00, 164.81, 146.83, 130.81, 110.00, 174.61, 164.81, 130.81];
+    const escalaFinal = [130.81, 196.00, 185.00, 164.81, 130.81, 220.00, 196.00, 164.81];
     let paso = 0;
-    setInterval(() => {
-      if (this.silenciado || !this.ctx || this.ctx.state !== 'running') return;
-      const f = bajos[paso % bajos.length];
-      this.tocarTono(f, f * 0.98, 0.34, 'triangle', 0.028);
-      if (paso % 2 === 0) this.tocarTono(f * 2, f * 1.98, 0.18, 'sine', 0.015);
-      paso++;
-    }, 340);
+
+    const loop = () => {
+      const intervalo = this.faseActual >= 4 ? 200 : (this.faseActual === 3 ? 235 : (this.faseActual === 2 ? 280 : 340));
+      if (!this.silenciado && this.ctx && this.ctx.state === 'running') {
+        const notas = this.faseActual >= 4 ? escalaFinal : (this.faseActual >= 2 ? escalaFuria : escalaBase);
+        const f = notas[paso % notas.length];
+        this.tocarTono(f, f * 0.98, 0.28, 'triangle', 0.026);
+        if (paso % 2 === 0) {
+          const mult = this.faseActual >= 3 ? 3 : 2;
+          this.tocarTono(f * mult, f * mult * 0.99, 0.15, 'sine', 0.015);
+        }
+        paso++;
+      }
+      setTimeout(loop, intervalo);
+    };
+    loop();
   }
 };
 
 // ==========================================
-// GENERADOR DE TEXTURAS PIXEL ART
+// 3. GENERADOR DE TEXTURAS PIXEL ART
 // ==========================================
 function dibujarMatrizPixel(scene, key, matriz, paleta, escala = 2) {
   if (scene.textures.exists(key)) return;
@@ -281,19 +307,19 @@ function generarRecursos(scene) {
 
   const g = scene.make.graphics({ add: false });
 
-  g.fillStyle(0x1a202c); g.fillRect(0, 0, 960, 64);
+  g.fillStyle(0x141926); g.fillRect(0, 0, 960, 64);
   g.fillStyle(0xd69e2e); g.fillRect(0, 0, 960, 6);
   g.lineStyle(2, 0xf6e05e); g.strokeRect(1, 1, 958, 62);
   g.generateTexture('sueloArena', 960, 64); g.clear();
 
-  g.fillStyle(0x1e2536); g.fillRect(0, 0, 150, 18);
-  g.fillStyle(0xf6e05e); g.fillRect(0, 0, 150, 4);
-  g.lineStyle(1, 0x90cdf4); g.strokeRect(0, 0, 150, 18);
-  g.generateTexture('platArena', 150, 18); g.clear();
+  g.fillStyle(0x1b2234); g.fillRect(0, 0, 156, 18);
+  g.fillStyle(0xf6e05e); g.fillRect(0, 0, 156, 4);
+  g.lineStyle(1, 0x90cdf4); g.strokeRect(0, 0, 156, 18);
+  g.generateTexture('platArena', 156, 18); g.clear();
 
-  g.fillStyle(0xfefcbf, 0.9); g.fillEllipse(34, 24, 68, 44);
-  g.fillStyle(0x63b3ed, 0.55); g.fillEllipse(28, 24, 52, 34);
-  g.generateTexture('arcoCorte', 68, 48); g.clear();
+  g.fillStyle(0xfefcbf, 0.92); g.fillEllipse(36, 24, 72, 46);
+  g.fillStyle(0x63b3ed, 0.55); g.fillEllipse(30, 24, 54, 34);
+  g.generateTexture('arcoCorte', 72, 48); g.clear();
 
   g.fillStyle(0x3182ce); g.fillCircle(10, 10, 10);
   g.fillStyle(0xbee3f8); g.fillCircle(10, 10, 6);
@@ -308,9 +334,13 @@ function generarRecursos(scene) {
   g.fillStyle(0xffffff); g.fillRect(6, 0, 16, 42);
   g.generateTexture('ondaChoque', 28, 42); g.clear();
 
-  g.fillStyle(0x63b3ed, 0.9); g.fillRect(0, 4, 96, 20);
-  g.fillStyle(0xffffff); g.fillRect(4, 9, 88, 10);
-  g.generateTexture('rayoTate', 96, 28); g.clear();
+  g.fillStyle(0xf56565, 0.85); g.fillRect(0, 0, 44, 460);
+  g.fillStyle(0xfefcbf, 0.95); g.fillRect(12, 0, 20, 460);
+  g.generateTexture('pilarDivino', 44, 460); g.clear();
+
+  g.fillStyle(0x63b3ed, 0.92); g.fillRect(0, 3, 104, 22);
+  g.fillStyle(0xffffff); g.fillRect(4, 8, 96, 12);
+  g.generateTexture('rayoTate', 104, 28); g.clear();
 
   g.fillStyle(0xffffff); g.fillRect(0, 0, 6, 6);
   g.generateTexture('chispa', 6, 6); g.clear();
@@ -321,7 +351,7 @@ function generarRecursos(scene) {
     scene.anims.create({
       key: 'tate_caminar',
       frames: [{ key: 'tate_1' }, { key: 'tate_0' }, { key: 'tate_2' }, { key: 'tate_0' }],
-      frameRate: 11,
+      frameRate: 12,
       repeat: -1
     });
     scene.anims.create({
@@ -334,7 +364,7 @@ function generarRecursos(scene) {
 }
 
 // ==========================================
-// ESCENA DE INICIO
+// 4. ESCENA DE INICIO
 // ==========================================
 class EscenaInicio extends Phaser.Scene {
   constructor() {
@@ -351,45 +381,55 @@ class EscenaInicio extends Phaser.Scene {
     g.lineStyle(3, 0xf6e05e);
     g.strokeRect(26, 22, 908, 496);
 
-    const tateDemo = this.add.sprite(430, 155, 'tate_0').setScale(2.2);
+    const tateDemo = this.add.sprite(425, 145, 'tate_0').setScale(2.3);
     tateDemo.play('tate_caminar');
-    const serafinDemo = this.add.sprite(545, 145, 'serafin_0').setScale(1.4);
+    const serafinDemo = this.add.sprite(550, 135, 'serafin_0').setScale(1.45);
     serafinDemo.play('serafin_anim');
 
-    this.add.text(480, 240, 'TATE: JUICIO DIVINO', {
+    this.add.text(480, 228, 'TATE: JUICIO DIVINO', {
       fontSize: '44px', fontStyle: 'bold', fill: '#f7fafc', stroke: '#000', strokeThickness: 6
     }).setOrigin(0.5);
 
-    this.add.text(480, 288, 'MODO PESADILLA — Duelo contra el Serafín de la Llama Azul', {
+    this.add.text(480, 274, 'EDICIÓN SUPREMA — Cumbre del Santuario Celestial (4 Fases)', {
       fontSize: '15px', fill: '#f6e05e'
     }).setOrigin(0.5);
 
-    this.add.text(480, 342, [
-      'Mover: [← / →] o [A / D]   •   Saltar (altura variable): [↑ / W / Espacio]',
-      'Atacar (Lados / Arriba / Abajo-Pogo en el aire): [Z] o [J]   •   Dash Invulnerable: [X] o [Shift]',
-      'Curar 1 ♥ (mantener 1.0 s con 33% Alma): [Q] o [H]   •   Rayo Astral (33% Alma): [C] o [K]'
+    const mejorTiempo = localStorage.getItem(BEST_TIME_KEY);
+    if (mejorTiempo) {
+      this.add.text(480, 300, `🏆 RÉCORD PERSONAL DEL SANTUARIO: ${mejorTiempo} segundos`, {
+        fontSize: '12px', fontStyle: 'bold', fill: '#68d391'
+      }).setOrigin(0.5);
+    }
+
+    this.add.text(480, 352, [
+      'Mover: [← / →] o [A / D]   •   Saltar (altura variable + Coyote Time): [↑ / W / Espacio]',
+      'Espada de Miaucero (Lados / Arriba / ↓ Pogo en el aire): [Z] o [J]   •   Dash Sombrío: [X] o [Shift]',
+      'Curar 1 ♥ (mantener 1.0 s con 33% Alma): [Q] o [H]   •   Rayo Astral (33% Alma): [C] o [K]   •   Táctil: [T]'
     ].join('\n'), {
       fontSize: '12px', fill: '#cbd5e0', align: 'center', lineSpacing: 7
     }).setOrigin(0.5);
 
     if (esCreadorAutorizado()) {
-      this.add.text(480, 398, '🛠️ SESIÓN PRIVADA DEL CREADOR DETECTADA ([P] Modo Dios | [O] Siguiente Fase | [I] Victoria)', {
+      this.add.text(480, 408, '🛠️ SESIÓN PRIVADA DEL CREADOR ACTIVA ([P] Modo Dios | [O] Siguiente Fase | [I] Victoria)', {
         fontSize: '11px', fontStyle: 'bold', fill: '#68d391'
       }).setOrigin(0.5);
     }
 
-    const btn = this.add.rectangle(480, 446, 310, 48, 0x1a202c)
+    const btn = this.add.rectangle(480, 454, 320, 48, 0x1a202c)
       .setInteractive({ useHandCursor: true })
       .setStrokeStyle(2, 0xf6e05e);
 
-    this.add.text(480, 446, 'DESAFIAR AL SERAFÍN', {
+    const txtBtn = this.add.text(480, 454, 'DESAFIAR AL SERAFÍN', {
       fontSize: '16px', fontStyle: 'bold', fill: '#f6e05e'
     }).setOrigin(0.5);
+
+    btn.on('pointerover', () => { btn.setFillStyle(0x2d3748); txtBtn.setScale(1.04); });
+    btn.on('pointerout', () => { btn.setFillStyle(0x1a202c); txtBtn.setScale(1); });
 
     btn.on('pointerdown', () => {
       AudioRetro.iniciar();
       AudioRetro.cambioFase();
-      this.cameras.main.fadeOut(450, 0, 0, 0);
+      this.cameras.main.fadeOut(420, 0, 0, 0);
       this.cameras.main.once('camerafadeoutcomplete', () => {
         this.scene.start('ArenaJefeScene');
       });
@@ -398,7 +438,7 @@ class EscenaInicio extends Phaser.Scene {
 }
 
 // ==========================================
-// ESCENA DE COMBATE: SERAFÍN DE LA LLAMA AZUL (HOLLOW KNIGHT FEEL)
+// 5. ESCENA DE COMBATE: SERAFÍN DE LA LLAMA AZUL (EDICIÓN SUPREMA)
 // ==========================================
 class ArenaJefeScene extends Phaser.Scene {
   constructor() {
@@ -411,7 +451,9 @@ class ArenaJefeScene extends Phaser.Scene {
 
   create() {
     this.cameras.main.setBackgroundColor('#060913');
-    this.cameras.main.fadeIn(450, 0, 0, 0);
+    this.cameras.main.fadeIn(420, 0, 0, 0);
+    this.physics.world.timeScale = 1;
+    this.tweens.timeScale = 1;
 
     this.SUELO_Y = 476;
 
@@ -421,14 +463,24 @@ class ArenaJefeScene extends Phaser.Scene {
     this.alma = 33;
     this.almaMax = 100;
     this.mirandoDerecha = true;
+    this.combo = 0;
+    this.maxCombo = 0;
 
+    // Mecánicas de precisión Hollow Knight
     this.puedeAtacar = true;
     this.enDash = false;
     this.puedeDash = true;
     this.invulnerable = false;
     this.modoDiosCreador = false;
     this.tiempoCurando = 0;
+    this.coyoteTimer = 0;
+    this.jumpBufferTimer = 0;
     this.combateTerminado = false;
+    this.tiempoInicio = this.time.now;
+
+    // Estado de controles táctiles virtuales
+    this.touchState = { izq: false, der: false, arriba: false, abajo: false, curar: false };
+    this.controlesTactilesActivos = !this.sys.game.device.os.desktop;
 
     this.dibujarFondoSantuario();
 
@@ -448,22 +500,24 @@ class ArenaJefeScene extends Phaser.Scene {
     this.espadaVisual = this.add.sprite(this.tate.x, this.tate.y, 'espada_miaucero').setDepth(9).setVisible(false);
     this.arcoVisual = this.add.sprite(this.tate.x, this.tate.y, 'arcoCorte').setDepth(9).setVisible(false);
 
-    // Crear al Serafín de la Llama Azul (2,400 HP -> ~2-3 min intensos)
+    // Crear al Serafín de la Llama Azul (1,800 HP -> 4 Fases)
     this.jefe = this.physics.add.sprite(740, 415, 'serafin_0');
     this.jefe.play('serafin_anim');
     this.jefe.setCollideWorldBounds(true);
     this.jefe.body.setSize(68, 84);
     this.jefe.setDepth(7);
-    this.jefe.vida = 2400;
-    this.jefe.vidaMax = 2400;
+    this.jefe.vida = 1800;
+    this.jefe.vidaMax = 1800;
     this.jefe.fase = 1;
     this.jefe.enTelegrafo = false;
     this.jefe.esperandoAterrizaje = false;
+    AudioRetro.faseActual = 1;
 
-    this.auraJefe = this.add.circle(this.jefe.x, this.jefe.y, 64, 0xf6e05e, 0).setDepth(6);
+    this.auraJefe = this.add.circle(this.jefe.x, this.jefe.y, 70, 0xf6e05e, 0).setDepth(6);
 
     this.proyectilesJefe = this.physics.add.group({ allowGravity: false });
     this.ondasJefe = this.physics.add.group({ allowGravity: false });
+    this.pilaresJefe = this.physics.add.group({ allowGravity: false });
     this.hechizosTate = this.physics.add.group({ allowGravity: false });
 
     this.physics.add.collider(this.tate, this.plataformas);
@@ -490,11 +544,18 @@ class ArenaJefeScene extends Phaser.Scene {
       this.recibirDanoTate(1, o.x);
     });
 
+    this.physics.add.overlap(this.tate, this.pilaresJefe, (t, pilar) => {
+      if (this.enDash || this.invulnerable || this.modoDiosCreador || this.combateTerminado) return;
+      this.recibirDanoTate(1, pilar.x);
+    });
+
     this.physics.add.overlap(this.hechizosTate, this.jefe, (h, j) => {
       if (!h.golpeo) {
         h.golpeo = true;
-        this.danarJefe(160, h.x, h.y, true);
-        this.crearChispas(j.x, j.y, 0x63b3ed, 14);
+        this.aplicarHitstop(45);
+        this.incrementarCombo();
+        this.danarJefe(180, h.x, h.y, true);
+        this.crearChispas(j.x, j.y, 0x63b3ed, 18);
       }
     });
 
@@ -514,32 +575,58 @@ class ArenaJefeScene extends Phaser.Scene {
       Q: Phaser.Input.Keyboard.KeyCodes.Q,
       H: Phaser.Input.Keyboard.KeyCodes.H,
       M: Phaser.Input.Keyboard.KeyCodes.M,
+      T: Phaser.Input.Keyboard.KeyCodes.T,
       P: Phaser.Input.Keyboard.KeyCodes.P,
       O: Phaser.Input.Keyboard.KeyCodes.O,
       I: Phaser.Input.Keyboard.KeyCodes.I
     });
 
     this.crearHUD();
+    this.crearControlesTactiles();
 
     this.anilloCuracion = this.add.circle(this.tate.x, this.tate.y, 26, 0xffffff, 0)
       .setStrokeStyle(3, 0x63b3ed)
       .setDepth(12)
       .setVisible(false);
 
-    this.time.delayedCall(1100, () => this.cicloIAJefe());
+    // Partículas ambientales flotantes en el santuario
+    this.time.addEvent({
+      delay: 320,
+      loop: true,
+      callback: () => {
+        if (this.combateTerminado) return;
+        const px = Phaser.Math.Between(40, 920);
+        const colorPart = this.jefe.fase >= 4 ? 0xb794f4 : (this.jefe.fase === 3 ? 0xf56565 : 0xf6e05e);
+        const p = this.add.image(px, 470, 'chispa')
+          .setTint(colorPart)
+          .setAlpha(0.35)
+          .setDepth(2);
+        this.tweens.add({
+          targets: p,
+          y: Phaser.Math.Between(80, 220),
+          alpha: 0,
+          duration: 3200,
+          onComplete: () => p.destroy()
+        });
+      }
+    });
+
+    this.time.delayedCall(1000, () => this.cicloIAJefe());
   }
 
   dibujarFondoSantuario() {
     const g = this.add.graphics();
-    g.fillStyle(0x0d1322, 0.9);
+    g.fillStyle(0x0d1322, 0.92);
     for (let x = 110; x <= 850; x += 245) {
       g.fillRect(x - 24, 40, 48, 440);
       g.lineStyle(1, 0x2d3748);
       g.strokeRect(x - 24, 40, 48, 440);
     }
     g.lineStyle(2, 0xd69e2e, 0.35);
-    g.strokeCircle(480, 220, 130);
-    g.strokeCircle(480, 220, 95);
+    g.strokeCircle(480, 220, 135);
+    g.strokeCircle(480, 220, 96);
+    g.lineStyle(1, 0x63b3ed, 0.22);
+    g.strokeCircle(480, 220, 175);
   }
 
   crearHUD() {
@@ -554,38 +641,80 @@ class ArenaJefeScene extends Phaser.Scene {
     this.add.rectangle(158, 42, 2, 12, 0xf6e05e).setDepth(22);
     this.add.rectangle(212, 42, 2, 12, 0xf6e05e).setDepth(22);
 
+    this.txtCombo = this.add.text(66, 56, '', {
+      fontSize: '12px', fontStyle: 'bold', fill: '#f6e05e'
+    }).setDepth(20);
+
     this.add.text(480, 486, 'SERAFÍN DE LA LLAMA AZUL — MODO PESADILLA', {
       fontSize: '12px', fontStyle: 'bold', fill: '#f6e05e', stroke: '#000', strokeThickness: 3
     }).setOrigin(0.5).setDepth(20);
     this.add.rectangle(480, 506, 624, 14, 0x11151f).setStrokeStyle(2, 0xf6e05e).setDepth(20);
     this.barraJefe = this.add.rectangle(170, 506, 620, 10, 0xf6e05e).setOrigin(0, 0.5).setDepth(21);
-    this.txtFaseJefe = this.add.text(792, 486, 'FASE 1/3', {
+    this.txtFaseJefe = this.add.text(792, 486, 'FASE 1/4', {
       fontSize: '11px', fontStyle: 'bold', fill: '#63b3ed'
     }).setOrigin(1, 0.5).setDepth(20);
 
-    this.add.rectangle(765, 36, 365, 54, 0x090d16, 0.85).setStrokeStyle(1, 0x2d3748).setDepth(20);
+    // Guía visible de controles en pantalla
+    this.add.rectangle(765, 36, 365, 54, 0x090d16, 0.88).setStrokeStyle(1, 0x2d3748).setDepth(20);
     this.add.text(765, 36, [
       'CONTROLES: [←/→/A/D] Mover  |  [↑/W/Espacio] Saltar (Variable)',
       '[Z/J] Espada (↑ Arriba / ↓ Pogo Aire)  |  [X/Shift] Dash Invulnerable',
-      '[Mantener Q/H 1s] Curar 1♥ (33% Alma)  |  [C/K] Rayo Astral (33% Alma)'
+      '[Mantener Q/H 1s] Curar 1♥ (33% Alma)  |  [C/K] Rayo  |  [T] Táctil'
     ].join('\n'), {
       fontSize: '10px', fill: '#e2e8f0', align: 'center', lineSpacing: 3
     }).setOrigin(0.5).setDepth(21);
 
     this.bannerAviso = this.add.text(480, 120, '', {
-      fontSize: '16px', fontStyle: 'bold', fill: '#f6e05e', stroke: '#000', strokeThickness: 4
+      fontSize: '17px', fontStyle: 'bold', fill: '#f6e05e', stroke: '#000', strokeThickness: 4
     }).setOrigin(0.5).setDepth(25).setAlpha(0);
 
     this.actualizarHUD();
+  }
+
+  crearControlesTactiles() {
+    this.grupoTactil = this.add.container(0, 0).setDepth(30).setVisible(this.controlesTactilesActivos);
+    const crearBotonTactil = (x, y, r, texto, onDown, onUp) => {
+      const circ = this.add.circle(x, y, r, 0x1a202c, 0.55).setStrokeStyle(2, 0xf6e05e, 0.7).setInteractive();
+      const lbl = this.add.text(x, y, texto, { fontSize: '13px', fontStyle: 'bold', fill: '#f7fafc' }).setOrigin(0.5);
+      circ.on('pointerdown', () => { AudioRetro.iniciar(); circ.setAlpha(0.95); onDown(); });
+      circ.on('pointerup', () => { circ.setAlpha(0.55); if (onUp) onUp(); });
+      circ.on('pointerout', () => { circ.setAlpha(0.55); if (onUp) onUp(); });
+      this.grupoTactil.add([circ, lbl]);
+    };
+
+    crearBotonTactil(65, 430, 30, '◀', () => this.touchState.izq = true, () => this.touchState.izq = false);
+    crearBotonTactil(145, 430, 30, '▶', () => this.touchState.der = true, () => this.touchState.der = false);
+    crearBotonTactil(105, 365, 26, '▲', () => this.touchState.arriba = true, () => this.touchState.arriba = false);
+    crearBotonTactil(105, 488, 24, '▼', () => this.touchState.abajo = true, () => this.touchState.abajo = false);
+
+    crearBotonTactil(885, 430, 32, 'SALTO', () => { this.jumpBufferTimer = 120; });
+    crearBotonTactil(805, 445, 30, 'ESPADA', () => {
+      if (this.puedeAtacar && !this.enDash) {
+        let dir = this.mirandoDerecha ? 'derecha' : 'izquierda';
+        if (this.touchState.arriba) dir = 'arriba';
+        else if (this.touchState.abajo && !this.tate.body.touching.down) dir = 'abajo';
+        this.atacarDireccional(dir);
+      }
+    });
+    crearBotonTactil(885, 355, 26, 'DASH', () => { if (this.puedeDash && !this.enDash) this.ejecutarDash(); });
+    crearBotonTactil(815, 365, 26, 'RAYO', () => { if (!this.enDash && this.alma >= 33) this.lanzarHechizoAstral(); });
+    crearBotonTactil(745, 445, 25, 'CURA', () => this.touchState.curar = true, () => this.touchState.curar = false);
   }
 
   actualizarHUD() {
     const llenos = '♥ '.repeat(this.vida);
     const vacios = '♡ '.repeat(Math.max(0, this.vidaMax - this.vida));
     this.txtCorazones.setText(this.modoDiosCreador ? `${llenos} [MODO DIOS]` : `${llenos}${vacios}`);
+    this.txtCombo.setText(this.combo >= 2 ? `🔥 COMBO x${this.combo}` : '');
     this.barraAlma.width = Math.max(0, (this.alma / this.almaMax) * 160);
     this.barraJefe.width = Math.max(0, (this.jefe.vida / this.jefe.vidaMax) * 620);
-    this.txtFaseJefe.setText(`FASE ${this.jefe.fase}/3  (${this.jefe.vida} HP)`);
+    this.txtFaseJefe.setText(`FASE ${this.jefe.fase}/4  (${this.jefe.vida} HP)`);
+  }
+
+  incrementarCombo() {
+    this.combo++;
+    if (this.combo > this.maxCombo) this.maxCombo = this.combo;
+    this.actualizarHUD();
   }
 
   mostrarBanner(texto, color = '#f6e05e') {
@@ -597,6 +726,16 @@ class ArenaJefeScene extends Phaser.Scene {
       delay: 1400,
       duration: 600
     });
+  }
+
+  aplicarHitstop(ms = 35) {
+    if (this.physics.world.isPaused) return;
+    this.physics.world.pause();
+    setTimeout(() => {
+      if (this.scene && this.scene.isActive()) {
+        this.physics.world.resume();
+      }
+    }, ms);
   }
 
   update(time, delta) {
@@ -615,24 +754,30 @@ class ArenaJefeScene extends Phaser.Scene {
         );
       }
       if (Phaser.Input.Keyboard.JustDown(this.keys.O)) {
-        this.danarJefe(800, this.jefe.x, this.jefe.y, true);
+        this.danarJefe(450, this.jefe.x, this.jefe.y, true);
       }
       if (Phaser.Input.Keyboard.JustDown(this.keys.I)) {
         this.danarJefe(this.jefe.vida, this.jefe.x, this.jefe.y, true);
       }
     }
 
+    if (Phaser.Input.Keyboard.JustDown(this.keys.T)) {
+      this.controlesTactilesActivos = !this.controlesTactilesActivos;
+      this.grupoTactil.setVisible(this.controlesTactilesActivos);
+    }
+
     if (Phaser.Input.Keyboard.JustDown(this.keys.M)) {
       AudioRetro.iniciar();
       AudioRetro.silenciado = !AudioRetro.silenciado;
+      this.mostrarBanner(AudioRetro.silenciado ? '🔇 AUDIO SILENCIADO' : '🔊 AUDIO ACTIVADO', '#90cdf4');
     }
 
     this.auraJefe.setPosition(this.jefe.x, this.jefe.y);
 
-    const izq = this.cursors.left.isDown || this.keys.A.isDown;
-    const der = this.cursors.right.isDown || this.keys.D.isDown;
-    const arriba = this.cursors.up.isDown || this.keys.W.isDown;
-    const abajo = this.cursors.down.isDown || this.keys.S.isDown;
+    const izq = this.cursors.left.isDown || this.keys.A.isDown || this.touchState.izq;
+    const der = this.cursors.right.isDown || this.keys.D.isDown || this.touchState.der;
+    const arriba = this.cursors.up.isDown || this.keys.W.isDown || this.touchState.arriba;
+    const abajo = this.cursors.down.isDown || this.keys.S.isDown || this.touchState.abajo;
     const saltoJustDown = Phaser.Input.Keyboard.JustDown(this.cursors.up) ||
                           Phaser.Input.Keyboard.JustDown(this.keys.W) ||
                           Phaser.Input.Keyboard.JustDown(this.keys.SPACE);
@@ -642,8 +787,20 @@ class ArenaJefeScene extends Phaser.Scene {
 
     const enSuelo = this.tate.body.touching.down;
 
-    // Canalización de Curación (Mantener Q o H durante 1.0 segundo)
-    const intentandoCurar = (this.keys.Q.isDown || this.keys.H.isDown) &&
+    if (enSuelo) {
+      this.coyoteTimer = 110;
+    } else {
+      this.coyoteTimer = Math.max(0, this.coyoteTimer - delta);
+    }
+
+    if (saltoJustDown) {
+      this.jumpBufferTimer = 120;
+    } else {
+      this.jumpBufferTimer = Math.max(0, this.jumpBufferTimer - delta);
+    }
+
+    // Canalización de Curación (Mantener Q, H o botón táctil CURA durante 1.0 segundo)
+    const intentandoCurar = (this.keys.Q.isDown || this.keys.H.isDown || this.touchState.curar) &&
                             enSuelo && !this.enDash &&
                             this.alma >= 33 && this.vida < this.vidaMax;
 
@@ -666,7 +823,7 @@ class ArenaJefeScene extends Phaser.Scene {
         this.alma -= 33;
         this.vida = Math.min(this.vidaMax, this.vida + 1);
         AudioRetro.curar();
-        this.crearChispas(this.tate.x, this.tate.y, 0xffffff, 16);
+        this.crearChispas(this.tate.x, this.tate.y, 0xffffff, 18);
         this.actualizarHUD();
       }
       return;
@@ -681,15 +838,14 @@ class ArenaJefeScene extends Phaser.Scene {
       this.ejecutarDash();
     }
 
-    // Movimiento horizontal y salto variable
     if (!this.enDash) {
       if (izq) {
-        this.tate.setVelocityX(-310);
+        this.tate.setVelocityX(-320);
         this.mirandoDerecha = false;
         this.tate.setFlipX(true);
         if (enSuelo) this.tate.play('tate_caminar', true);
       } else if (der) {
-        this.tate.setVelocityX(310);
+        this.tate.setVelocityX(320);
         this.mirandoDerecha = true;
         this.tate.setFlipX(false);
         if (enSuelo) this.tate.play('tate_caminar', true);
@@ -706,15 +862,19 @@ class ArenaJefeScene extends Phaser.Scene {
         this.tate.setTexture('tate_jump');
       }
 
-      if (saltoJustDown && enSuelo) {
+      if (this.jumpBufferTimer > 0 && this.coyoteTimer > 0) {
+        this.jumpBufferTimer = 0;
+        this.coyoteTimer = 0;
         AudioRetro.salto();
-        this.tate.setVelocityY(-690);
+        this.tate.setVelocityY(-700);
+        this.crearChispas(this.tate.x, this.tate.y + 14, 0xcbd5e0, 5);
       }
+
       if (saltoSoltado && this.tate.body.velocity.y < -220) {
         this.tate.setVelocityY(this.tate.body.velocity.y * 0.48);
       }
 
-      this.tate.body.setGravityY(this.tate.body.velocity.y > 0 ? 520 : 0);
+      this.tate.body.setGravityY(this.tate.body.velocity.y > 0 ? 540 : 0);
     }
 
     // Combate direccional [Z / J]
@@ -741,18 +901,33 @@ class ArenaJefeScene extends Phaser.Scene {
     this.tate.setTint(0x63b3ed);
     this.tate.body.setGravityY(0);
     this.tate.setVelocityY(0);
-    this.tate.setVelocityX(this.mirandoDerecha ? 720 : -720);
+    this.tate.setVelocityX(this.mirandoDerecha ? 740 : -740);
 
-    this.crearChispas(this.tate.x, this.tate.y, 0x63b3ed, 8);
+    for (let i = 0; i < 3; i++) {
+      this.time.delayedCall(i * 45, () => {
+        if (!this.tate.active) return;
+        const sombra = this.add.image(this.tate.x, this.tate.y, 'tate_jump')
+          .setFlipX(this.tate.flipX)
+          .setTint(0x63b3ed)
+          .setAlpha(0.45)
+          .setDepth(7);
+        this.tweens.add({
+          targets: sombra,
+          alpha: 0,
+          duration: 180,
+          onComplete: () => sombra.destroy()
+        });
+      });
+    }
 
-    this.time.delayedCall(190, () => {
+    this.time.delayedCall(185, () => {
       this.enDash = false;
       this.tate.setAlpha(1);
       if (!this.invulnerable) this.tate.clearTint();
       this.tate.setVelocityX(0);
     });
 
-    this.time.delayedCall(750, () => {
+    this.time.delayedCall(720, () => {
       this.puedeDash = true;
     });
   }
@@ -765,27 +940,31 @@ class ArenaJefeScene extends Phaser.Scene {
     let hy = this.tate.y;
     let angulo = 0;
 
-    if (dir === 'derecha') { hx += 42; angulo = 0; }
-    else if (dir === 'izquierda') { hx -= 42; angulo = Math.PI; }
-    else if (dir === 'arriba') { hy -= 44; angulo = -Math.PI / 2; }
-    else if (dir === 'abajo') { hy += 44; angulo = Math.PI / 2; }
+    if (dir === 'derecha') { hx += 44; angulo = 0; }
+    else if (dir === 'izquierda') { hx -= 44; angulo = Math.PI; }
+    else if (dir === 'arriba') { hy -= 46; angulo = -Math.PI / 2; }
+    else if (dir === 'abajo') { hy += 46; angulo = Math.PI / 2; }
 
     this.espadaVisual.setPosition(hx, hy).setRotation(angulo).setVisible(true);
     this.arcoVisual.setPosition(hx, hy).setRotation(angulo).setVisible(true);
 
     let golpeoAlgo = false;
 
-    if (Phaser.Math.Distance.Between(hx, hy, this.jefe.x, this.jefe.y) < 88) {
+    if (Phaser.Math.Distance.Between(hx, hy, this.jefe.x, this.jefe.y) < 92) {
       golpeoAlgo = true;
-      this.danarJefe(45, hx, hy, false);
-      this.alma = Math.min(this.almaMax, this.alma + 16);
+      AudioRetro.impactoEspada();
+      this.aplicarHitstop(32);
+      this.incrementarCombo();
+      this.danarJefe(60, hx, hy, false);
+      this.alma = Math.min(this.almaMax, this.alma + 22);
       this.actualizarHUD();
 
       if (dir === 'abajo') {
         AudioRetro.pogo();
-        this.tate.setVelocityY(-610);
+        this.tate.setVelocityY(-625);
+        this.puedeDash = true;
       } else {
-        const push = dir === 'derecha' ? -180 : (dir === 'izquierda' ? 180 : 0);
+        const push = dir === 'derecha' ? -175 : (dir === 'izquierda' ? 175 : 0);
         if (push !== 0) this.tate.setVelocityX(push);
       }
     }
@@ -793,13 +972,15 @@ class ArenaJefeScene extends Phaser.Scene {
     const desviarGrupo = (grupo) => {
       grupo.children.iterate(obj => {
         if (!obj || !obj.active) return;
-        if (Phaser.Math.Distance.Between(hx, hy, obj.x, obj.y) < 58) {
+        if (Phaser.Math.Distance.Between(hx, hy, obj.x, obj.y) < 62) {
           golpeoAlgo = true;
-          this.crearChispas(obj.x, obj.y, 0xf6e05e, 7);
+          AudioRetro.impactoEspada();
+          this.crearChispas(obj.x, obj.y, 0xf6e05e, 8);
           obj.destroy();
           if (dir === 'abajo') {
             AudioRetro.pogo();
-            this.tate.setVelocityY(-610);
+            this.tate.setVelocityY(-625);
+            this.puedeDash = true;
           }
         }
       });
@@ -808,15 +989,15 @@ class ArenaJefeScene extends Phaser.Scene {
     desviarGrupo(this.ondasJefe);
 
     if (golpeoAlgo) {
-      this.crearChispas(hx, hy, 0xfefcbf, 10);
+      this.crearChispas(hx, hy, 0xfefcbf, 11);
     }
 
-    this.time.delayedCall(120, () => {
+    this.time.delayedCall(115, () => {
       this.espadaVisual.setVisible(false);
       this.arcoVisual.setVisible(false);
     });
 
-    this.time.delayedCall(220, () => {
+    this.time.delayedCall(210, () => {
       this.puedeAtacar = true;
     });
   }
@@ -825,30 +1006,30 @@ class ArenaJefeScene extends Phaser.Scene {
     this.alma -= 33;
     this.actualizarHUD();
     AudioRetro.hechizo();
-    this.cameras.main.shake(140, 0.012);
+    this.cameras.main.shake(150, 0.013);
 
     const dir = this.mirandoDerecha ? 1 : -1;
-    this.tate.setVelocityX(-dir * 160);
+    this.tate.setVelocityX(-dir * 165);
 
-    const rayo = this.hechizosTate.create(this.tate.x + dir * 36, this.tate.y, 'rayoTate');
+    const rayo = this.hechizosTate.create(this.tate.x + dir * 38, this.tate.y, 'rayoTate');
     rayo.setFlipX(!this.mirandoDerecha);
-    rayo.setVelocityX(dir * 860);
+    rayo.setVelocityX(dir * 880);
     rayo.golpeo = false;
 
-    this.crearChispas(this.tate.x + dir * 24, this.tate.y, 0x63b3ed, 12);
+    this.crearChispas(this.tate.x + dir * 24, this.tate.y, 0x63b3ed, 14);
     this.time.delayedCall(1200, () => { if (rayo.active) rayo.destroy(); });
   }
 
   cicloIAJefe() {
     if (this.combateTerminado || !this.jefe.active) return;
 
-    const patrones = this.jefe.fase === 1
-      ? ['embestida', 'saltoOndas']
-      : (this.jefe.fase === 2
-        ? ['embestida', 'saltoOndas', 'lluviaCielo']
-        : ['embestida', 'saltoOndas', 'lluviaCielo', 'novaRadial']);
-
-    const patron = Phaser.Utils.Array.GetRandom(patrones);
+    const patronesPorFase = {
+      1: ['embestida', 'saltoOndas'],
+      2: ['embestida', 'saltoOndas', 'lluviaCielo'],
+      3: ['embestida', 'saltoOndas', 'lluviaCielo', 'novaRadial'],
+      4: ['embestida', 'saltoOndas', 'novaRadial', 'pilaresDivinos']
+    };
+    const patron = Phaser.Utils.Array.GetRandom(patronesPorFase[this.jefe.fase]);
     this.jefe.enTelegrafo = true;
 
     const dirTate = this.tate.x < this.jefe.x ? -1 : 1;
@@ -859,12 +1040,24 @@ class ArenaJefeScene extends Phaser.Scene {
       embestida: 0xf56565,
       saltoOndas: 0xf6e05e,
       lluviaCielo: 0x63b3ed,
-      novaRadial: 0xb794f4
+      novaRadial: 0xb794f4,
+      pilaresDivinos: 0xfefcbf
     };
     const col = coloresTelegrafo[patron];
     this.jefe.setTint(col);
-    this.auraJefe.setFillStyle(col, 0.38).setScale(0.7);
-    this.tweens.add({ targets: this.auraJefe, scale: 1.45, alpha: 0, duration: 580 });
+    this.auraJefe.setFillStyle(col, 0.45).setScale(0.65);
+    this.tweens.add({ targets: this.auraJefe, scale: 1.55, alpha: 0, duration: 580 });
+
+    // Si prepara Pilares Divinos, muestra líneas guía en el suelo durante los 0.6s
+    let zonasPilares = [];
+    if (patron === 'pilaresDivinos') {
+      const inicio = Phaser.Math.Between(110, 210);
+      for (let x = inicio; x <= 860; x += 190) {
+        zonasPilares.push(x);
+        const aviso = this.add.rectangle(x, 246, 44, 460, 0xfefcbf, 0.16).setDepth(3);
+        this.tweens.add({ targets: aviso, alpha: 0, duration: 590, onComplete: () => aviso.destroy() });
+      }
+    }
 
     this.time.delayedCall(600, () => {
       if (this.combateTerminado || !this.jefe.active) return;
@@ -872,10 +1065,10 @@ class ArenaJefeScene extends Phaser.Scene {
       this.jefe.clearTint();
 
       if (patron === 'embestida') {
-        const vel = 540 + this.jefe.fase * 55;
+        const vel = 520 + this.jefe.fase * 45;
         this.jefe.setVelocityX(dirTate * vel);
         this.crearChispas(this.jefe.x, this.jefe.y + 20, 0xf56565, 10);
-        this.time.delayedCall(720, () => {
+        this.time.delayedCall(680, () => {
           if (this.jefe.active) this.jefe.setVelocityX(0);
           this.programarSiguienteAtaque();
         });
@@ -883,34 +1076,43 @@ class ArenaJefeScene extends Phaser.Scene {
       } else if (patron === 'saltoOndas') {
         this.jefe.esperandoAterrizaje = true;
         this.jefe.setVelocityY(-760);
-        this.jefe.setVelocityX(dirTate * 220);
-        this.time.delayedCall(1250, () => {
+        this.jefe.setVelocityX(dirTate * 210);
+        this.time.delayedCall(1220, () => {
           if (this.jefe.active) this.jefe.setVelocityX(0);
           this.programarSiguienteAtaque();
         });
 
       } else if (patron === 'lluviaCielo') {
-        const hueco = Phaser.Math.Between(160, 800);
-        const paso = this.jefe.fase === 3 ? 95 : 115;
-        for (let x = 70; x <= 890; x += paso) {
-          if (Math.abs(x - hueco) < 95) continue;
+        const hueco = Phaser.Math.Between(170, 790);
+        const paso = this.jefe.fase >= 3 ? 100 : 120;
+        for (let x = 75; x <= 885; x += paso) {
+          if (Math.abs(x - hueco) < 100) continue;
           const lanza = this.proyectilesJefe.create(x, 30, 'lanzaCielo');
-          lanza.setVelocityY(360 + this.jefe.fase * 35);
+          lanza.setVelocityY(350 + this.jefe.fase * 28);
           this.time.delayedCall(2200, () => { if (lanza.active) lanza.destroy(); });
         }
-        this.time.delayedCall(950, () => this.programarSiguienteAtaque());
+        this.time.delayedCall(960, () => this.programarSiguienteAtaque());
 
       } else if (patron === 'novaRadial') {
-        this.jefe.setPosition(480, 310);
+        this.jefe.setPosition(480, 305);
         this.jefe.setVelocity(0, 0);
         const totalOrbes = 12;
         for (let i = 0; i < totalOrbes; i++) {
           const ang = (Math.PI * 2 / totalOrbes) * i;
           const orbe = this.proyectilesJefe.create(this.jefe.x, this.jefe.y, 'orbeAzul');
-          this.physics.velocityFromRotation(ang, 310, orbe.body.velocity);
+          this.physics.velocityFromRotation(ang, 295, orbe.body.velocity);
           this.time.delayedCall(2600, () => { if (orbe.active) orbe.destroy(); });
         }
         this.time.delayedCall(1050, () => this.programarSiguienteAtaque());
+
+      } else if (patron === 'pilaresDivinos') {
+        AudioRetro.pilarLuz();
+        this.cameras.main.shake(180, 0.015);
+        zonasPilares.forEach(px => {
+          const pilar = this.pilaresJefe.create(px, 246, 'pilarDivino');
+          this.time.delayedCall(340, () => { if (pilar.active) pilar.destroy(); });
+        });
+        this.time.delayedCall(820, () => this.programarSiguienteAtaque());
       }
     });
   }
@@ -919,15 +1121,15 @@ class ArenaJefeScene extends Phaser.Scene {
     this.cameras.main.shake(150, 0.012);
     [-1, 1].forEach(dir => {
       const onda = this.ondasJefe.create(this.jefe.x + dir * 30, this.SUELO_Y - 21, 'ondaChoque');
-      onda.setVelocityX(dir * (340 + this.jefe.fase * 40));
+      onda.setVelocityX(dir * (330 + this.jefe.fase * 32));
       this.time.delayedCall(2400, () => { if (onda.active) onda.destroy(); });
     });
   }
 
   programarSiguienteAtaque() {
     if (this.combateTerminado) return;
-    const pausa = this.jefe.fase === 3 ? 650 : (this.jefe.fase === 2 ? 850 : 1050);
-    this.time.delayedCall(pausa, () => this.cicloIAJefe());
+    const pausas = { 1: 1050, 2: 880, 3: 740, 4: 600 };
+    this.time.delayedCall(pausas[this.jefe.fase], () => this.cicloIAJefe());
   }
 
   danarJefe(cantidad, hitX, hitY, esFuerte) {
@@ -940,19 +1142,27 @@ class ArenaJefeScene extends Phaser.Scene {
     });
 
     if (esFuerte) {
-      this.cameras.main.shake(160, 0.014);
+      this.cameras.main.shake(170, 0.015);
     }
 
-    if (this.jefe.fase === 1 && this.jefe.vida <= 1600) {
+    if (this.jefe.fase === 1 && this.jefe.vida <= 1350) {
       this.jefe.fase = 2;
+      AudioRetro.faseActual = 2;
       AudioRetro.cambioFase();
-      this.cameras.main.shake(280, 0.02);
+      this.cameras.main.shake(260, 0.019);
       this.mostrarBanner('⚡ FASE 2: LLAMA AZUL DESATADA', '#63b3ed');
-    } else if (this.jefe.fase === 2 && this.jefe.vida <= 800) {
+    } else if (this.jefe.fase === 2 && this.jefe.vida <= 900) {
       this.jefe.fase = 3;
+      AudioRetro.faseActual = 3;
       AudioRetro.cambioFase();
-      this.cameras.main.shake(340, 0.025);
-      this.mostrarBanner('🔥 FASE 3: JUICIO FINAL', '#f56565');
+      this.cameras.main.shake(310, 0.022);
+      this.mostrarBanner('🔮 FASE 3: NOVA CELESTIAL', '#b794f4');
+    } else if (this.jefe.fase === 3 && this.jefe.vida <= 450) {
+      this.jefe.fase = 4;
+      AudioRetro.faseActual = 4;
+      AudioRetro.cambioFase();
+      this.cameras.main.shake(380, 0.026);
+      this.mostrarBanner('🔥 FASE 4: ASCENSIÓN DEL JUICIO FINAL', '#f56565');
     }
 
     this.actualizarHUD();
@@ -966,25 +1176,27 @@ class ArenaJefeScene extends Phaser.Scene {
     if (this.invulnerable || this.enDash || this.modoDiosCreador || this.combateTerminado) return;
 
     this.invulnerable = true;
+    this.combo = 0; // Reinicia el combo al recibir daño
     this.tiempoCurando = 0;
     this.anilloCuracion.setVisible(false);
 
     AudioRetro.dano();
+    this.aplicarHitstop(55);
     this.vida = Math.max(0, this.vida - cantidad);
     this.actualizarHUD();
 
-    this.cameras.main.shake(200, 0.018);
+    this.cameras.main.shake(210, 0.019);
     this.tate.setTint(0xf56565);
     const dirRetroceso = this.tate.x < fuenteX ? -1 : 1;
     this.tate.setVelocity(dirRetroceso * 320, -280);
-    this.crearChispas(this.tate.x, this.tate.y, 0xf56565, 14);
+    this.crearChispas(this.tate.x, this.tate.y, 0xf56565, 16);
 
     if (this.vida <= 0) {
       this.finalizarCombate(false);
       return;
     }
 
-    this.time.delayedCall(900, () => {
+    this.time.delayedCall(950, () => {
       this.invulnerable = false;
       this.tate.clearTint();
     });
@@ -994,7 +1206,7 @@ class ArenaJefeScene extends Phaser.Scene {
     for (let i = 0; i < cantidad; i++) {
       const p = this.add.image(x, y, 'chispa').setTint(color).setDepth(15);
       const ang = Phaser.Math.FloatBetween(0, Math.PI * 2);
-      const dist = Phaser.Math.Between(18, 56);
+      const dist = Phaser.Math.Between(18, 60);
       this.tweens.add({
         targets: p,
         x: x + Math.cos(ang) * dist,
@@ -1009,26 +1221,37 @@ class ArenaJefeScene extends Phaser.Scene {
 
   finalizarCombate(victoria) {
     this.combateTerminado = true;
+    const duracionSeg = Math.max(1, Math.round((this.time.now - this.tiempoInicio) / 1000));
     this.proyectilesJefe.clear(true, true);
     this.ondasJefe.clear(true, true);
+    this.pilaresJefe.clear(true, true);
     this.tate.setVelocity(0, 0);
     this.jefe.setVelocity(0, 0);
 
     if (victoria) {
+      const prevBest = localStorage.getItem(BEST_TIME_KEY);
+      if (!prevBest || duracionSeg < parseInt(prevBest, 10)) {
+        localStorage.setItem(BEST_TIME_KEY, String(duracionSeg));
+      }
       AudioRetro.cambioFase();
-      this.cameras.main.shake(400, 0.025);
-      this.crearChispas(this.jefe.x, this.jefe.y, 0xf6e05e, 35);
+      this.cameras.main.shake(450, 0.026);
+      this.crearChispas(this.jefe.x, this.jefe.y, 0xf6e05e, 50);
       this.jefe.destroy();
     }
 
-    this.time.delayedCall(1200, () => {
-      this.scene.start('EscenaResultado', { victoria });
+    this.time.delayedCall(1250, () => {
+      this.scene.start('EscenaResultado', {
+        victoria,
+        duracionSeg,
+        vidaRestante: this.vida,
+        maxCombo: this.maxCombo
+      });
     });
   }
 }
 
 // ==========================================
-// ESCENA DE RESULTADO (VICTORIA / DERROTA)
+// 6. ESCENA DE RESULTADO (VICTORIA / DERROTA + RANGOS)
 // ==========================================
 class EscenaResultado extends Phaser.Scene {
   constructor() {
@@ -1037,6 +1260,9 @@ class EscenaResultado extends Phaser.Scene {
 
   init(data) {
     this.victoria = data.victoria;
+    this.duracionSeg = data.duracionSeg || 0;
+    this.vidaRestante = data.vidaRestante || 0;
+    this.maxCombo = data.maxCombo || 0;
   }
 
   create() {
@@ -1046,25 +1272,37 @@ class EscenaResultado extends Phaser.Scene {
     g.strokeRect(30, 25, 900, 490);
 
     if (this.victoria) {
-      const tate = this.add.sprite(430, 175, 'tate_0').setScale(2.3);
+      const tate = this.add.sprite(430, 155, 'tate_0').setScale(2.3);
       tate.play('tate_caminar');
-      this.add.image(530, 175, 'blanco').setScale(2.3).setFlipX(true);
+      this.add.image(530, 155, 'blanco').setScale(2.3).setFlipX(true);
 
-      this.add.text(480, 270, '¡JUICIO DIVINO CUMPLIDO!', {
+      let rango = 'B — GUARDIÁN DE LA CUMBRE';
+      if (this.vidaRestante === 6 && this.duracionSeg <= 95) rango = 'S+ — DIOS DE LA ESPADA SIN DAÑO';
+      else if (this.duracionSeg <= 105) rango = 'S — MAESTRO CELESTIAL';
+      else if (this.duracionSeg <= 140) rango = 'A — CABALLERO DE MIAUCERO';
+
+      this.add.text(480, 240, '¡JUICIO DIVINO CUMPLIDO!', {
         fontSize: '30px', fontStyle: 'bold', fill: '#f6e05e'
       }).setOrigin(0.5);
 
-      this.add.text(480, 335, 'El Serafín de la Llama Azul ha caído en Modo Pesadilla.\nLa luz celestial se purifica y Tate se reúne por fin con su hermano Blanco.', {
-        fontSize: '15px', fill: '#e2e8f0', align: 'center', lineSpacing: 8
+      this.add.text(480, 282, `RANGO OBTENIDO: ${rango}`, {
+        fontSize: '15px', fontStyle: 'bold', fill: '#68d391'
+      }).setOrigin(0.5);
+
+      this.add.text(480, 342, [
+        `Tiempo de combate: ${this.duracionSeg} s   •   Combo Máximo: x${this.maxCombo}   •   Vida Restante: ${this.vidaRestante}/6 ♥`,
+        'La luz celestial se purifica y Tate se reúne por fin con su hermano Blanco.'
+      ].join('\n'), {
+        fontSize: '14px', fill: '#e2e8f0', align: 'center', lineSpacing: 8
       }).setOrigin(0.5);
     } else {
-      this.add.sprite(480, 175, 'tate_0').setScale(2.3).setTint(0x718096);
+      this.add.sprite(480, 165, 'tate_0').setScale(2.3).setTint(0x718096);
 
-      this.add.text(480, 270, 'TATE HA CAÍDO EN LA CUMBRE', {
+      this.add.text(480, 255, 'TATE HA CAÍDO EN LA CUMBRE', {
         fontSize: '30px', fontStyle: 'bold', fill: '#f56565'
       }).setOrigin(0.5);
 
-      this.add.text(480, 335, 'Usa el Dash [X] para atravesar las embestidas, haz Pogo [↓ + Z] sobre las ondas\ny mantén [Q] cuando el Serafín termine su ataque para recuperar vida.', {
+      this.add.text(480, 325, 'Usa el Dash [X] para atravesar embestidas y pilares de luz, haz Pogo [↓ + Z]\nsobre las ondas de choque y mantén [Q] en las pausas para curarte.', {
         fontSize: '14px', fill: '#cbd5e0', align: 'center', lineSpacing: 8
       }).setOrigin(0.5);
     }
