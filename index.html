@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Tate: Juicio Divino — Edición Completa</title>
+  <title>Tate: Juicio Divino — Edición Definitiva</title>
   <script src="https://cdn.jsdelivr.net/npm/phaser@3.80.1/dist/phaser.min.js"></script>
   <style>
     * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
@@ -31,33 +31,94 @@
 <body>
 <script>
 // ==========================================
-// 1. ACCESO PRIVADO DEL CREADOR (SOLO TU NAVEGADOR)
+// 1. ACCESO DE CREADOR POR HASH SHA-256 (SIN CLAVE EN TEXTO PLANO)
 // ==========================================
-const DEV_KEY = 'tate_dev_master_key';
-const DEV_TOKEN = 'michino999_ok';
-const BEST_TIME_KEY = 'tate_juicio_best_time';
+const DEV_KEY = 'tate_dev_session_v2';
+const DEV_HASH = 'c882d068f619645218a9729c9d209b4e1320d75243b2476a0b4a62f8c6c28b42';
+const SAVE_KEY = 'tate_juicio_save_v2';
+const BEST_TIME_KEY = 'tate_juicio_best_time_v2';
 
-(function checkDev() {
+(async function verificarAccesoHash() {
   const p = new URLSearchParams(window.location.search);
-  if (p.get('dev') === 'michino999') {
-    localStorage.setItem(DEV_KEY, DEV_TOKEN);
+  const token = p.get('dev');
+  if (token && window.crypto && window.crypto.subtle) {
+    const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(token));
+    const hex = Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, '0')).join('');
+    if (hex === DEV_HASH) {
+      localStorage.setItem(DEV_KEY, hex);
+    }
     window.history.replaceState({}, document.title, window.location.pathname);
   }
 })();
 
 function esCreador() {
-  return localStorage.getItem(DEV_KEY) === DEV_TOKEN;
+  return localStorage.getItem(DEV_KEY) === DEV_HASH;
 }
 
 // ==========================================
-// 2. MOTOR DE AUDIO RETRO (WEB AUDIO API)
+// 2. SISTEMA DE GUARDADO AUTOMÁTICO Y BALANCE UNIFICADO
+// ==========================================
+function crearEstadoInicial() {
+  return {
+    zonaActual: 'michilandia',
+    vida: 6,
+    vidaMax: 6,
+    alma: 33,
+    monedas: 30,
+    nivelEspada: 1,
+    sellos: [false, false, false, false],
+    habilidades: { dash: false, pogo: false, rayo: false, dobleSalto: false },
+    atajos: { atajoAbismo: false, atajoEscalera: false },
+    mapas: { michilandia: true, abismo: false, michiferno: false, escalera: false, cielo: false },
+    guardianesMuertos: {},
+    sombra: null, // { zona, x, y, monedas }
+    modoDios: false
+  };
+}
+
+function cargarPartida() {
+  try {
+    const raw = localStorage.getItem(SAVE_KEY);
+    if (!raw) return null;
+    const base = crearEstadoInicial();
+    const parsed = JSON.parse(raw);
+    return {
+      ...base,
+      ...parsed,
+      habilidades: { ...base.habilidades, ...(parsed.habilidades || {}) },
+      atajos: { ...base.atajos, ...(parsed.atajos || {}) },
+      mapas: { ...base.mapas, ...(parsed.mapas || {}) },
+      guardianesMuertos: parsed.guardianesMuertos || {}
+    };
+  } catch (e) {
+    return null;
+  }
+}
+
+function guardarPartida(estado) {
+  try {
+    const copia = { ...estado, modoDios: false };
+    localStorage.setItem(SAVE_KEY, JSON.stringify(copia));
+  } catch (e) {}
+}
+
+function calcularDanoEspada(estado) {
+  return 35 + estado.nivelEspada * 12;
+}
+
+function calcularDanoRayo(estado) {
+  return 110 + estado.nivelEspada * 20;
+}
+
+// ==========================================
+// 3. MOTOR DE AUDIO DINÁMICO POR ZONA (WEB AUDIO API)
 // ==========================================
 const AudioRetro = {
   ctx: null,
   mute: false,
   started: false,
-  fase: 1,
-  enJefeFinal: false,
+  temaActual: 'michilandia',
+  faseJefe: 1,
 
   iniciar() {
     if (!this.ctx) this.ctx = new (window.AudioContext || window.webkitAudioContext)();
@@ -66,6 +127,12 @@ const AudioRetro = {
       this.started = true;
       this.loopMusica();
     }
+  },
+
+  alternarMute() {
+    this.iniciar();
+    this.mute = !this.mute;
+    return this.mute;
   },
 
   tono(f1, f2, dur, tipo = 'square', vol = 0.05) {
@@ -104,15 +171,21 @@ const AudioRetro = {
   },
 
   loopMusica() {
-    const exp = [220, 261.63, 329.63, 293.66, 196, 246.94, 293.66, 261.63];
-    const boss = [110, 164.81, 146.83, 130.81, 110, 174.61, 164.81, 130.81];
+    const temas = {
+      michilandia: { notas: [261.63, 329.63, 392.00, 329.63, 293.66, 349.23, 440.00, 392.00], tipo: 'sine', ms: 380 },
+      abismo:      { notas: [146.83, 174.61, 164.81, 130.81, 146.83, 196.00, 174.61, 130.81], tipo: 'triangle', ms: 350 },
+      michiferno:  { notas: [110.00, 116.54, 146.83, 138.59, 110.00, 164.81, 146.83, 116.54], tipo: 'sawtooth', ms: 290 },
+      escalera:    { notas: [293.66, 349.23, 440.00, 523.25, 440.00, 392.00, 349.23, 329.63], tipo: 'sine', ms: 320 },
+      cielo:       { notas: [329.63, 415.30, 493.88, 659.25, 493.88, 440.00, 392.00, 329.63], tipo: 'triangle', ms: 300 },
+      serafin:     { notas: [110.00, 164.81, 146.83, 130.81, 110.00, 174.61, 164.81, 130.81], tipo: 'triangle', ms: 240 }
+    };
     let step = 0;
     const tick = () => {
-      const ms = this.enJefeFinal ? (this.fase >= 4 ? 210 : 270) : 340;
+      const cfg = temas[this.temaActual] || temas.michilandia;
+      const ms = this.temaActual === 'serafin' && this.faseJefe >= 4 ? 195 : cfg.ms;
       if (!this.mute && this.ctx && this.ctx.state === 'running') {
-        const seq = this.enJefeFinal ? boss : exp;
-        const f = seq[step % seq.length];
-        this.tono(f, f * 0.99, 0.26, this.enJefeFinal ? 'triangle' : 'sine', 0.02);
+        const f = cfg.notas[step % cfg.notas.length];
+        this.tono(f, f * 0.99, 0.25, cfg.tipo, 0.018);
         step++;
       }
       setTimeout(tick, ms);
@@ -122,7 +195,7 @@ const AudioRetro = {
 };
 
 // ==========================================
-// 3. GENERADOR DE TEXTURAS PIXEL ART
+// 4. GENERADOR DE TEXTURAS PIXEL ART
 // ==========================================
 function mkSprite(scene, key, rows, pal, sc = 2) {
   if (scene.textures.exists(key)) return;
@@ -216,6 +289,11 @@ function generarRecursos(scene) {
   g.fillStyle(0xffffff); g.fillRect(0, 0, 160, 4);
   g.generateTexture('bloqueSuelo', 160, 24); g.clear();
 
+  // Pinchos / Peligros ambientales
+  g.fillStyle(0xe2e8f0);
+  for (let x = 0; x < 96; x += 16) g.fillTriangle(x, 22, x + 8, 2, x + 16, 22);
+  g.generateTexture('pinchos', 96, 22); g.clear();
+
   g.fillStyle(0xfefcbf, 0.9); g.fillEllipse(34, 22, 68, 42);
   g.fillStyle(0x63b3ed, 0.55); g.fillEllipse(28, 22, 52, 32);
   g.generateTexture('arcoCorte', 68, 44); g.clear();
@@ -246,6 +324,10 @@ function generarRecursos(scene) {
   g.fillStyle(0x63b3ed, 0.35); g.fillEllipse(28, 42, 56, 84);
   g.lineStyle(3, 0xf6e05e); g.strokeEllipse(28, 42, 56, 84);
   g.generateTexture('portalZona', 56, 84); g.clear();
+
+  g.fillStyle(0x4a5568); g.fillRect(12, 16, 8, 28);
+  g.fillStyle(0xf6e05e); g.fillCircle(16, 14, 9);
+  g.generateTexture('palancaAtajo', 32, 44); g.clear();
   g.destroy();
 
   if (!scene.anims.exists('tate_caminar')) {
@@ -255,47 +337,52 @@ function generarRecursos(scene) {
 }
 
 // ==========================================
-// 4. CONFIGURACIÓN DE LAS 5 ZONAS
+// 5. DISEÑO DIFERENCIADO DE LAS 5 ZONAS (2600x900)
 // ==========================================
 const ZONAS = {
   michilandia: {
-    nombre: 'MICHILANDIA (ALDEA DEL SANTUARIO)',
-    bg: '#0b1320', tint: 0x48bb78, aldea: true, sig: 'abismo', ant: null
+    corto: 'MICHILANDIA',
+    nombre: 'MICHILANDIA — ALDEA CENTRAL',
+    bg: '#0b1320', tint: 0x48bb78, aldea: true, sig: 'abismo', ant: null,
+    plats: [[420, 720], [760, 630], [1120, 720], [1500, 620], [1860, 710], [2180, 640]],
+    peligros: []
   },
   abismo: {
+    corto: 'EL ABISMO',
     nombre: 'EL ABISMO DEL MIAU (SELLO 1/4)',
-    bg: '#070614', tint: 0x805ad5, jefe: 'GUARDIÁN DEL ABISMO', color: 0xb794f4, hp: 420, idx: 0, sig: 'michiferno', ant: 'michilandia'
+    bg: '#070614', tint: 0x805ad5, jefe: 'GUARDIÁN DEL ABISMO', color: 0xb794f4, hp: 420, idx: 0,
+    premioHab: 'dash', premioNombre: 'DASH SOMBRÍO [X]', sig: 'michiferno', ant: 'michilandia',
+    plats: [[340, 740], [560, 610], [820, 490], [1080, 620], [1340, 730], [1600, 580], [1880, 680]],
+    peligros: [[480, 845], [960, 845], [1480, 845]]
   },
   michiferno: {
-    nombre: 'MICHIFERNO (SELLO 2/4)',
-    bg: '#1a0707', tint: 0xf56565, jefe: 'GUARDIÁN DE LAS CENIZAS', color: 0xf56565, hp: 520, idx: 1, sig: 'escalera', ant: 'abismo'
+    corto: 'MICHIFERNO',
+    nombre: 'MICHIFERNO — FORJA ÍGNEA (SELLO 2/4)',
+    bg: '#1c0707', tint: 0xf56565, jefe: 'GUARDIÁN DE LAS CENIZAS', color: 0xf56565, hp: 520, idx: 1,
+    premioHab: 'pogo', premioNombre: 'REBOTES DE POGO [↓ + Z]', sig: 'escalera', ant: 'abismo',
+    plats: [[320, 730], [540, 630], [780, 720], [1020, 600], [1280, 710], [1540, 590], [1820, 710]],
+    peligros: [[420, 845], [660, 845], [900, 845], [1160, 845], [1420, 845], [1700, 845]]
   },
   escalera: {
+    corto: 'ESCALERA',
     nombre: 'ESCALERA AL CIELO (SELLO 3/4)',
-    bg: '#091526', tint: 0x63b3ed, jefe: 'GUARDIÁN DE LAS NUBES', color: 0x63b3ed, hp: 620, idx: 2, sig: 'cielo', ant: 'michiferno'
+    bg: '#091526', tint: 0x63b3ed, jefe: 'GUARDIÁN DE LAS NUBES', color: 0x63b3ed, hp: 620, idx: 2,
+    premioHab: 'rayo', premioNombre: 'RAYO ASTRAL [C]', sig: 'cielo', ant: 'michiferno',
+    plats: [[320, 740], [520, 610], [740, 480], [980, 360], [1240, 480], [1480, 600], [1740, 470], [1960, 620]],
+    peligros: [[620, 845], [1120, 845], [1620, 845]]
   },
   cielo: {
+    corto: 'CIELO',
     nombre: 'CIELO — CUMBRE DEL JUICIO (SELLO 4/4)',
-    bg: '#141208', tint: 0xf6e05e, jefe: 'GUARDIÁN CELESTIAL', color: 0xf6e05e, hp: 720, idx: 3, sig: null, ant: 'escalera'
+    bg: '#151207', tint: 0xf6e05e, jefe: 'GUARDIÁN CELESTIAL', color: 0xf6e05e, hp: 720, idx: 3,
+    premioHab: 'dobleSalto', premioNombre: 'ALAS CELESTIALES (DOBLE SALTO)', sig: null, ant: 'escalera',
+    plats: [[350, 720], [600, 560], [880, 410], [1160, 290], [1440, 420], [1720, 560], [1980, 700]],
+    peligros: [[480, 845], [1020, 845], [1580, 845]]
   }
 };
 
-function crearEstadoInicial() {
-  return {
-    vida: 6,
-    vidaMax: 6,
-    alma: 33,
-    monedas: 30,
-    nivelEspada: 1,
-    sellos: [false, false, false, false],
-    mapas: { michilandia: true, abismo: false, michiferno: false, escalera: false, cielo: false },
-    guardianesMuertos: 0,
-    modoDios: false
-  };
-}
-
 // ==========================================
-// 5. ESCENA DE TÍTULO
+// 6. PANTALLA DE INICIO (CON CONTINUAR / NUEVA PARTIDA)
 // ==========================================
 class EscenaInicio extends Phaser.Scene {
   constructor() { super('EscenaInicio'); }
@@ -307,55 +394,71 @@ class EscenaInicio extends Phaser.Scene {
     g.lineStyle(3, 0xf6e05e);
     g.strokeRect(26, 22, 908, 496);
 
-    const t = this.add.sprite(420, 145, 'tate_0').setScale(2.3);
+    const t = this.add.sprite(420, 138, 'tate_0').setScale(2.3);
     t.play('tate_caminar');
-    this.add.image(545, 138, 'serafin_0').setScale(1.4);
+    this.add.image(545, 132, 'serafin_0').setScale(1.4);
 
-    this.add.text(480, 226, 'TATE: JUICIO DIVINO', {
-      fontSize: '44px', fontStyle: 'bold', fill: '#f7fafc', stroke: '#000', strokeThickness: 6
+    this.add.text(480, 218, 'TATE: JUICIO DIVINO', {
+      fontSize: '42px', fontStyle: 'bold', fill: '#f7fafc', stroke: '#000', strokeThickness: 6
     }).setOrigin(0.5);
 
-    this.add.text(480, 272, '5 Zonas • 40 Guardianes • 4 Sellos Divinos • Serafín de la Llama Azul', {
-      fontSize: '15px', fill: '#f6e05e'
+    this.add.text(480, 262, '5 Zonas Verticales • 40 Guardianes Únicos • Habilidades Desbloqueables • Serafín Final', {
+      fontSize: '14px', fill: '#f6e05e'
     }).setOrigin(0.5);
 
     const best = localStorage.getItem(BEST_TIME_KEY);
     if (best) {
-      this.add.text(480, 298, `🏆 MEJOR TIEMPO CONTRA EL SERAFÍN: ${best} s`, {
+      this.add.text(480, 288, `🏆 RÉCORD CONTRA EL SERAFÍN: ${best} s`, {
         fontSize: '12px', fontStyle: 'bold', fill: '#68d391'
       }).setOrigin(0.5);
     }
 
-    this.add.text(480, 348, [
-      'Mover: [←/→/A/D]  •  Saltar: [↑/W/Espacio]  •  Espada (+Pogo ↓ en aire): [Z/J]  •  Dash: [X/Shift]',
-      'Curar 1♥ (mantener 1s con 33% Alma): [Q/H]  •  Rayo Astral: [C/K]  •  Comprar Mapa [E] / Forjar [R]  •  Táctil [T]'
+    this.add.text(480, 336, [
+      'Mover: [←/→/A/D] • Saltar: [↑/W/Espacio] • Espada: [Z/J] • Curar: [Mantener Q/H 1s] • Mapa: [Tab]',
+      'Desbloquea Dash [X], Pogo [↓+Z], Rayo [C] y Doble Salto venciendo a los 4 Jefes Guardianes.'
     ].join('\n'), {
       fontSize: '11.5px', fill: '#cbd5e0', align: 'center', lineSpacing: 7
     }).setOrigin(0.5);
 
     if (esCreador()) {
-      this.add.text(480, 398, '🛠️ MODO CREADOR ACTIVO ([P] Modo Dios + Oro | [O] 4 Sellos + Espada Max | [I] Ir al Serafín)', {
+      this.add.text(480, 384, '🛠️ SESIÓN DE CREADOR VERIFICADA ([P] Modo Dios | [O] Todo Desbloqueado | [I] Serafín)', {
         fontSize: '11px', fontStyle: 'bold', fill: '#68d391'
       }).setOrigin(0.5);
     }
 
-    const btn = this.add.rectangle(480, 448, 320, 48, 0x1a202c)
-      .setInteractive({ useHandCursor: true })
-      .setStrokeStyle(2, 0xf6e05e);
+    const guardada = cargarPartida();
 
-    this.add.text(480, 448, 'COMENZAR AVENTURA', {
-      fontSize: '16px', fontStyle: 'bold', fill: '#f6e05e'
-    }).setOrigin(0.5);
+    if (guardada) {
+      const btnCont = this.add.rectangle(330, 444, 270, 48, 0x1a202c).setInteractive({ useHandCursor: true }).setStrokeStyle(2, 0x68d391);
+      this.add.text(330, 444, 'CONTINUAR PARTIDA', { fontSize: '15px', fontStyle: 'bold', fill: '#68d391' }).setOrigin(0.5);
+      btnCont.on('pointerdown', () => {
+        AudioRetro.iniciar();
+        this.scene.start('MundoScene', { zona: guardada.zonaActual || 'michilandia', estado: guardada });
+      });
 
-    btn.on('pointerdown', () => {
-      AudioRetro.iniciar();
-      this.scene.start('MundoScene', { zona: 'michilandia', estado: crearEstadoInicial() });
-    });
+      const btnNueva = this.add.rectangle(630, 444, 270, 48, 0x1a202c).setInteractive({ useHandCursor: true }).setStrokeStyle(2, 0xf6e05e);
+      this.add.text(630, 444, 'NUEVA AVENTURA', { fontSize: '15px', fontStyle: 'bold', fill: '#f6e05e' }).setOrigin(0.5);
+      btnNueva.on('pointerdown', () => {
+        AudioRetro.iniciar();
+        const nuevo = crearEstadoInicial();
+        guardarPartida(nuevo);
+        this.scene.start('MundoScene', { zona: 'michilandia', estado: nuevo });
+      });
+    } else {
+      const btnNueva = this.add.rectangle(480, 444, 320, 48, 0x1a202c).setInteractive({ useHandCursor: true }).setStrokeStyle(2, 0xf6e05e);
+      this.add.text(480, 444, 'COMENZAR AVENTURA', { fontSize: '16px', fontStyle: 'bold', fill: '#f6e05e' }).setOrigin(0.5);
+      btnNueva.on('pointerdown', () => {
+        AudioRetro.iniciar();
+        const nuevo = crearEstadoInicial();
+        guardarPartida(nuevo);
+        this.scene.start('MundoScene', { zona: 'michilandia', estado: nuevo });
+      });
+    }
   }
 }
 
 // ==========================================
-// 6. ESCENA DEL MUNDO (5 ZONAS + 40 GUARDIANES + 4 JEFES + TIENDAS)
+// 7. MUNDO INTERCONECTADO (2600x900 + PARALLAX + SOMBRA + MAPA)
 // ==========================================
 class MundoScene extends Phaser.Scene {
   constructor() { super('MundoScene'); }
@@ -364,39 +467,47 @@ class MundoScene extends Phaser.Scene {
   init(data) {
     this.zonaKey = data.zona || 'michilandia';
     this.estado = data.estado || crearEstadoInicial();
+    this.estado.zonaActual = this.zonaKey;
     this.spawnDer = data.spawnDer || false;
+    this.spawnXCustom = data.spawnX || null;
+    guardarPartida(this.estado);
   }
 
   create() {
+    this.input.addPointer(3); // Soporte multitoque real en móviles
     const cfg = ZONAS[this.zonaKey];
     this.cameras.main.setBackgroundColor(cfg.bg);
-    AudioRetro.enJefeFinal = false;
+    AudioRetro.temaActual = this.zonaKey;
 
-    this.MUNDO_W = 2400;
-    this.MUNDO_H = 540;
+    this.MUNDO_W = 2600;
+    this.MUNDO_H = 900;
+    this.SUELO_Y = 856;
     this.physics.world.setBounds(0, 0, this.MUNDO_W, this.MUNDO_H);
     this.cameras.main.setBounds(0, 0, this.MUNDO_W, this.MUNDO_H);
 
-    // Columnas de fondo
-    const bg = this.add.graphics();
-    bg.fillStyle(0xffffff, 0.03);
-    for (let x = 140; x < this.MUNDO_W; x += 280) bg.fillRect(x, 60, 44, 420);
+    // Fondos Parallax de 2 capas distintos por zona
+    this.crearParallax(cfg);
 
-    // Suelo y plataformas
+    // Suelo y plataformas únicas por zona
     this.plataformas = this.physics.add.staticGroup();
     for (let x = 80; x <= this.MUNDO_W; x += 160) {
-      this.plataformas.create(x, 520, 'bloqueSuelo').setTint(cfg.tint);
+      this.plataformas.create(x, 880, 'bloqueSuelo').setTint(cfg.tint);
     }
-    const alturas = [395, 310, 395, 290, 385, 300, 395, 310, 385, 320, 395];
-    for (let i = 0; i < alturas.length; i++) {
-      this.plataformas.create(280 + i * 185, alturas[i], 'bloqueSuelo')
-        .setScale(0.85, 0.75).refreshBody().setTint(cfg.tint);
-    }
+    cfg.plats.forEach(([px, py]) => {
+      this.plataformas.create(px, py, 'bloqueSuelo').setScale(0.95, 0.75).refreshBody().setTint(cfg.tint);
+    });
+
+    // Peligros ambientales (Pinchos / Lava)
+    this.peligrosGrp = this.physics.add.staticGroup();
+    cfg.peligros.forEach(([hx, hy]) => {
+      const p = this.peligrosGrp.create(hx, hy, 'pinchos');
+      if (this.zonaKey === 'michiferno') p.setTint(0xf56565);
+    });
 
     // Jugador: Tate
-    this.tate = this.physics.add.sprite(this.spawnDer ? this.MUNDO_W - 140 : 120, 450, 'tate_0');
-    this.tate.setCollideWorldBounds(true);
-    this.tate.body.setSize(24, 32);
+    const sx = this.spawnXCustom !== null ? this.spawnXCustom : (this.spawnDer ? this.MUNDO_W - 150 : 130);
+    this.tate = this.physics.add.sprite(sx, 810, 'tate_0');
+    this.tate.setCollideWorldBounds(true).body.setSize(24, 32);
     this.tate.setDepth(10);
     this.cameras.main.startFollow(this.tate, true, 0.12, 0.12);
 
@@ -404,10 +515,12 @@ class MundoScene extends Phaser.Scene {
     this.puedeAtacar = true;
     this.enDash = false;
     this.puedeDash = true;
+    this.saltosAire = 0;
     this.invulnerable = false;
     this.tiempoCurando = 0;
     this.coyote = 0;
     this.jumpBuf = 0;
+    this.mapaAbierto = false;
     this.tactil = { izq: false, der: false, arr: false, abj: false, curar: false };
     this.tactilActivo = !this.sys.game.device.os.desktop;
 
@@ -415,6 +528,9 @@ class MundoScene extends Phaser.Scene {
     this.arcoVis = this.add.sprite(this.tate.x, this.tate.y, 'arcoCorte').setDepth(11).setVisible(false);
 
     this.physics.add.collider(this.tate, this.plataformas);
+    this.physics.add.overlap(this.tate, this.peligrosGrp, (t, pel) => {
+      this.recibirDano(1, pel.x);
+    });
 
     this.enemigos = this.physics.add.group();
     this.proyEne = this.physics.add.group({ allowGravity: false });
@@ -427,7 +543,8 @@ class MundoScene extends Phaser.Scene {
       this.poblarZona(cfg);
     }
 
-    this.crearPortales(cfg);
+    this.crearSombraSiExiste();
+    this.crearPortalesYAtajos(cfg);
 
     // Colisiones de combate
     this.physics.add.overlap(this.tate, this.enemigos, (t, e) => {
@@ -441,7 +558,8 @@ class MundoScene extends Phaser.Scene {
     this.physics.add.overlap(this.rayosTate, this.enemigos, (r, e) => {
       if (!r.hits.has(e)) {
         r.hits.add(e);
-        this.danarEnemigo(e, 110 + this.estado.nivelEspada * 20, r.x);
+        this.hitstop(35);
+        this.danarEnemigo(e, calcularDanoRayo(this.estado), r.x);
       }
     });
 
@@ -450,73 +568,122 @@ class MundoScene extends Phaser.Scene {
       W: 'W', A: 'A', S: 'S', D: 'D', SPACE: 'SPACE',
       Z: 'Z', J: 'J', X: 'X', SHIFT: 'SHIFT',
       C: 'C', K: 'K', Q: 'Q', H: 'H',
-      E: 'E', R: 'R', M: 'M', T: 'T', P: 'P', O: 'O', I: 'I'
+      E: 'E', R: 'R', TAB: 'TAB', M: 'M', T: 'T', P: 'P', O: 'O', I: 'I'
     });
 
     this.crearHUD(cfg);
+    this.crearModalMapa();
     this.crearTactil();
   }
 
-  crearAldea() {
-    this.add.sprite(520, 484, 'blanco').setTint(0x90cdf4);
-    this.add.text(520, 430, '🗺️ CARTÓGRAFO\n[E] Comprar Mapa (30 🪙)', {
-      fontSize: '12px', fill: '#90cdf4', align: 'center', stroke: '#000', strokeThickness: 3
-    }).setOrigin(0.5);
-
-    this.add.sprite(920, 484, 'tate_0').setTint(0xf6e05e);
-    this.txtHerrero = this.add.text(920, 430, '', {
-      fontSize: '12px', fill: '#f6e05e', align: 'center', stroke: '#000', strokeThickness: 3
-    }).setOrigin(0.5);
-    this.actualizarHerrero();
-
-    this.add.rectangle(1320, 498, 95, 20, 0x63b3ed, 0.5).setStrokeStyle(2, 0xffffff);
-    this.add.text(1320, 448, '✨ FUENTE DEL SANTUARIO\n(Restaura Vida y Alma)', {
-      fontSize: '11px', fill: '#bee3f8', align: 'center'
-    }).setOrigin(0.5);
+  crearParallax(cfg) {
+    // Capa lejana (scrollFactor 0.2)
+    const far = this.add.graphics().setScrollFactor(0.2).setDepth(0);
+    far.fillStyle(cfg.tint, 0.06);
+    for (let x = 80; x < 1600; x += 220) {
+      if (this.zonaKey === 'abismo') far.fillTriangle(x, 600, x + 60, 120, x + 120, 600);
+      else if (this.zonaKey === 'michiferno') far.fillCircle(x + 50, 320, 75);
+      else if (this.zonaKey === 'escalera' || this.zonaKey === 'cielo') far.fillRect(x, 80, 50, 520);
+      else far.fillRect(x, 220, 80, 380);
+    }
+    // Capa media (scrollFactor 0.5)
+    const mid = this.add.graphics().setScrollFactor(0.5).setDepth(1);
+    mid.fillStyle(0xffffff, 0.035);
+    for (let x = 140; x < 2000; x += 290) mid.fillRect(x, 140, 36, 700);
   }
 
-  actualizarHerrero() {
-    if (!this.txtHerrero) return;
-    const c = this.estado.nivelEspada * 30;
-    this.txtHerrero.setText(
-      this.estado.nivelEspada >= 10
-        ? '⚔️ ESPADA DE MIAUCERO AL MÁXIMO (NV.10)'
-        : `⚔️ FORJA CELESTIAL (Nv.${this.estado.nivelEspada}/10)\n[R] Forjar Espada (${c} 🪙)`
-    );
+  crearAldea() {
+    // NPC 1: Cartógrafo con diálogo interactivo
+    this.add.sprite(520, 844, 'blanco').setTint(0x90cdf4);
+    this.add.text(520, 795, '🗺️ CARTÓGRAFO [E]', {
+      fontSize: '12px', fontStyle: 'bold', fill: '#90cdf4', stroke: '#000', strokeThickness: 3
+    }).setOrigin(0.5);
+
+    // NPC 2: Herrero
+    this.add.sprite(940, 844, 'tate_0').setTint(0xf6e05e);
+    this.txtHerrero = this.add.text(940, 795, '⚔️ HERRERO [R]', {
+      fontSize: '12px', fontStyle: 'bold', fill: '#f6e05e', stroke: '#000', strokeThickness: 3
+    }).setOrigin(0.5);
+
+    // Fuente curativa
+    this.add.rectangle(1360, 858, 95, 20, 0x63b3ed, 0.5).setStrokeStyle(2, 0xffffff);
+    this.add.text(1360, 812, '✨ FUENTE DEL SANTUARIO', {
+      fontSize: '11px', fill: '#bee3f8'
+    }).setOrigin(0.5);
+
+    // Atajos desbloqueables desde el otro lado
+    if (this.estado.atajos.atajoAbismo) {
+      const pAb = this.physics.add.staticSprite(1780, 820, 'portalZona').setTint(0xb794f4);
+      this.add.text(1780, 756, '⚡ ATAJO: EL ABISMO', { fontSize: '11px', fill: '#b794f4', stroke: '#000', strokeThickness: 3 }).setOrigin(0.5);
+      this.physics.add.overlap(this.tate, pAb, () => {
+        this.scene.start('MundoScene', { zona: 'abismo', estado: this.estado, spawnX: 1950 });
+      });
+    }
+    if (this.estado.atajos.atajoEscalera) {
+      const pEs = this.physics.add.staticSprite(2050, 820, 'portalZona').setTint(0x63b3ed);
+      this.add.text(2050, 756, '⚡ ATAJO: ESCALERA', { fontSize: '11px', fill: '#63b3ed', stroke: '#000', strokeThickness: 3 }).setOrigin(0.5);
+      this.physics.add.overlap(this.tate, pEs, () => {
+        this.scene.start('MundoScene', { zona: 'escalera', estado: this.estado, spawnX: 1950 });
+      });
+    }
   }
 
   poblarZona(cfg) {
-    // 10 Guardianes menores por zona (40 en total)
+    // 10 Guardianes Menores únicos con comportamientos variados (patrulla, persecución, salto, disparo)
+    const tiposIA = ['patrulla', 'perseguidor', 'saltador', 'tirador'];
     for (let i = 0; i < 10; i++) {
-      const ene = this.enemigos.create(350 + i * 165, 450, 'guardian_menor');
+      const id = `${this.zonaKey}_${i}`;
+      if (this.estado.guardianesMuertos[id]) continue; // Ya derrotado permanentemente
+
+      const ene = this.enemigos.create(380 + i * 175, 810, 'guardian_menor');
       ene.setCollideWorldBounds(true).setTint(cfg.color);
+      ene.idUnico = id;
       ene.esJefe = false;
+      ene.tipoIA = tiposIA[i % tiposIA.length];
       ene.hp = 70 + cfg.idx * 25;
       ene.hpMax = ene.hp;
       ene.dir = i % 2 === 0 ? 1 : -1;
       ene.iaTimer = Phaser.Math.Between(0, 1200);
     }
 
-    // Jefe Guardián de la Zona
+    // Jefe Guardián único de la Zona
     if (!this.estado.sellos[cfg.idx]) {
-      const jefe = this.enemigos.create(2050, 430, 'jefe_zona');
+      const jefe = this.enemigos.create(2240, 790, 'jefe_zona');
       jefe.setCollideWorldBounds(true).setTint(cfg.color).setScale(1.35);
       jefe.esJefe = true;
       jefe.nombre = cfg.jefe;
       jefe.idx = cfg.idx;
+      jefe.premioHab = cfg.premioHab;
+      jefe.premioNombre = cfg.premioNombre;
       jefe.hp = cfg.hp;
       jefe.hpMax = cfg.hp;
       jefe.dir = -1;
       jefe.atkTimer = 0;
-      this.jefeZona = jefe;
+
+      // Barra de vida visible sobre el Jefe de Zona
+      jefe.barBg = this.add.rectangle(jefe.x, jefe.y - 54, 124, 10, 0x11151f).setStrokeStyle(1, 0xf6e05e).setDepth(15);
+      jefe.barFill = this.add.rectangle(jefe.x - 60, jefe.y - 54, 120, 6, cfg.color).setOrigin(0, 0.5).setDepth(16);
+      jefe.txtNombre = this.add.text(jefe.x, jefe.y - 68, cfg.jefe, {
+        fontSize: '10px', fontStyle: 'bold', fill: '#f6e05e', stroke: '#000', strokeThickness: 3
+      }).setOrigin(0.5).setDepth(16);
     }
   }
 
-  crearPortales(cfg) {
+  crearSombraSiExiste() {
+    const s = this.estado.sombra;
+    if (!s || s.zona !== this.zonaKey) return;
+    this.sombraSprite = this.physics.add.sprite(s.x, s.y, 'tate_0').setTint(0x1a202c).setAlpha(0.8);
+    this.sombraSprite.body.setAllowGravity(false);
+    this.add.text(s.x, s.y - 34, `👻 TU SOMBRA (${s.monedas} 🪙)`, {
+      fontSize: '11px', fontStyle: 'bold', fill: '#90cdf4', stroke: '#000', strokeThickness: 3
+    }).setOrigin(0.5);
+  }
+
+  crearPortalesYAtajos(cfg) {
     if (cfg.ant) {
-      const pIzq = this.physics.add.staticSprite(45, 460, 'portalZona');
-      this.add.text(45, 398, `← ${ZONAS[cfg.ant].nombre.split(' ')[0]}`, {
-        fontSize: '11px', fill: '#f6e05e', stroke: '#000', strokeThickness: 3
+      const pIzq = this.physics.add.staticSprite(45, 820, 'portalZona');
+      this.add.text(55, 756, `← ${ZONAS[cfg.ant].corto}`, {
+        fontSize: '11px', fontStyle: 'bold', fill: '#f6e05e', stroke: '#000', strokeThickness: 3
       }).setOrigin(0.5);
       this.physics.add.overlap(this.tate, pIzq, () => {
         this.scene.start('MundoScene', { zona: cfg.ant, estado: this.estado, spawnDer: true });
@@ -524,85 +691,132 @@ class MundoScene extends Phaser.Scene {
     }
 
     if (cfg.sig) {
-      const pDer = this.physics.add.staticSprite(this.MUNDO_W - 45, 460, 'portalZona');
-      this.add.text(this.MUNDO_W - 45, 398, `${ZONAS[cfg.sig].nombre.split(' ')[0]} →`, {
-        fontSize: '11px', fill: '#f6e05e', stroke: '#000', strokeThickness: 3
+      const pDer = this.physics.add.staticSprite(this.MUNDO_W - 45, 820, 'portalZona');
+      this.add.text(this.MUNDO_W - 55, 756, `${ZONAS[cfg.sig].corto} →`, {
+        fontSize: '11px', fontStyle: 'bold', fill: '#f6e05e', stroke: '#000', strokeThickness: 3
       }).setOrigin(0.5);
       this.physics.add.overlap(this.tate, pDer, () => {
         this.scene.start('MundoScene', { zona: cfg.sig, estado: this.estado, spawnDer: false });
       });
     } else if (this.zonaKey === 'cielo') {
-      // Portal Final hacia el Serafín de la Llama Azul
-      const pFinal = this.physics.add.staticSprite(this.MUNDO_W - 65, 455, 'portalZona').setScale(1.25).setTint(0xf6e05e);
-      this.add.text(this.MUNDO_W - 65, 382, '👑 CUMBRE DEL SERAFÍN\n(Requiere 4 Sellos)', {
+      const pFinal = this.physics.add.staticSprite(this.MUNDO_W - 65, 815, 'portalZona').setScale(1.25).setTint(0xf6e05e);
+      this.add.text(this.MUNDO_W - 75, 742, '👑 CUMBRE DEL SERAFÍN\n(Requiere 4 Sellos)', {
         fontSize: '11px', fontStyle: 'bold', fill: '#f6e05e', align: 'center', stroke: '#000', strokeThickness: 3
       }).setOrigin(0.5);
       this.physics.add.overlap(this.tate, pFinal, () => {
-        const sellosOk = this.estado.sellos.every(Boolean);
-        if (sellosOk || this.estado.modoDios) {
+        if (this.estado.sellos.every(Boolean) || this.estado.modoDios) {
           this.scene.start('ArenaJefeScene', { estado: this.estado });
         } else {
-          this.avisar('🔒 NECESITAS LOS 4 SELLOS DE LOS GUARDIANES PARA DESAFIAR AL SERAFÍN', '#f56565');
+          this.dialogar('🔒 Portal sellado: Necesitas derrotar a los 4 Jefes Guardianes.');
         }
       });
+    }
+
+    // Palancas de atajo hacia Michilandia (en Abismo y Escalera)
+    if (this.zonaKey === 'abismo' || this.zonaKey === 'escalera') {
+      const keyAtajo = this.zonaKey === 'abismo' ? 'atajoAbismo' : 'atajoEscalera';
+      this.palancaObj = this.add.sprite(2050, 845, 'palancaAtajo').setTint(this.estado.atajos[keyAtajo] ? 0x68d391 : 0xf6e05e);
+      this.add.text(2050, 800, this.estado.atajos[keyAtajo] ? '✅ ATAJO A MICHILANDIA' : '⚙️ PALANCA ATAJO [E]', {
+        fontSize: '10px', fill: '#f6e05e', stroke: '#000', strokeThickness: 3
+      }).setOrigin(0.5);
     }
   }
 
   crearHUD(cfg) {
-    const fix = (obj) => obj.setScrollFactor(0).setDepth(30);
-
+    const fix = (o) => o.setScrollFactor(0).setDepth(30);
     fix(this.add.image(30, 30, 'tate_0').setScale(0.8));
     this.txtHp = fix(this.add.text(58, 10, '', { fontSize: '16px', fontStyle: 'bold', fill: '#f7fafc' }));
-    fix(this.add.text(58, 32, 'ALMA', { fontSize: '10px', fontStyle: 'bold', fill: '#90cdf4' }));
     fix(this.add.rectangle(165, 37, 144, 10, 0x1a202c).setStrokeStyle(1, 0x4a5568));
     this.barAlma = fix(this.add.rectangle(95, 37, 46, 6, 0x63b3ed).setOrigin(0, 0.5));
-
     this.txtStats = fix(this.add.text(58, 50, '', { fontSize: '11px', fill: '#f6e05e' }));
 
-    // Nombre de zona y minimapa (si compró el mapa)
     fix(this.add.text(480, 14, cfg.nombre, {
       fontSize: '13px', fontStyle: 'bold', fill: '#f6e05e', stroke: '#000', strokeThickness: 3
     }).setOrigin(0.5));
 
-    if (this.estado.mapas[this.zonaKey]) {
-      fix(this.add.rectangle(480, 34, 220, 10, 0x090d16, 0.85).setStrokeStyle(1, 0x63b3ed));
-      this.puntoMapa = fix(this.add.circle(375, 34, 4, 0xf6e05e));
-    } else {
-      fix(this.add.text(480, 34, '🗺️ Mapa no comprado (Cartógrafo en Michilandia)', {
-        fontSize: '10px', fill: '#a0aec0'
-      }).setOrigin(0.5));
-    }
+    // Botones superiores de Mapa y Silenciar Audio
+    const btnMapa = fix(this.add.rectangle(835, 24, 72, 28, 0x1a202c).setInteractive({ useHandCursor: true }).setStrokeStyle(1, 0x63b3ed));
+    fix(this.add.text(835, 24, '🗺️ MAPA', { fontSize: '10px', fontStyle: 'bold', fill: '#90cdf4' }).setOrigin(0.5));
+    btnMapa.on('pointerdown', () => this.alternarMapa());
 
-    // Guía de controles visible
-    fix(this.add.rectangle(775, 34, 345, 50, 0x090d16, 0.85).setStrokeStyle(1, 0x2d3748));
-    fix(this.add.text(775, 34, [
-      '[←/→/A/D] Mover • [↑/W/Espacio] Saltar • [Z/J] Espada (+Pogo ↓)',
-      '[X/Shift] Dash • [Q/H 1s] Curar • [C/K] Rayo • [E] Mapa • [R] Forjar'
-    ].join('\n'), { fontSize: '9.5px', fill: '#e2e8f0', align: 'center', lineSpacing: 4 }).setOrigin(0.5));
+    const btnAudio = fix(this.add.rectangle(912, 24, 62, 28, 0x1a202c).setInteractive({ useHandCursor: true }).setStrokeStyle(1, 0xf6e05e));
+    this.txtAudio = fix(this.add.text(912, 24, AudioRetro.mute ? '🔇 OFF' : '🔊 ON', { fontSize: '10px', fontStyle: 'bold', fill: '#f6e05e' }).setOrigin(0.5));
+    btnAudio.on('pointerdown', () => {
+      const m = AudioRetro.alternarMute();
+      this.txtAudio.setText(m ? '🔇 OFF' : '🔊 ON');
+    });
 
-    this.banner = fix(this.add.text(480, 110, '', {
-      fontSize: '15px', fontStyle: 'bold', fill: '#f6e05e', stroke: '#000', strokeThickness: 4
-    }).setOrigin(0.5).setAlpha(0));
+    // Caja de diálogo inferior estilo RPG / Hollow Knight
+    this.cajaDialogo = fix(this.add.rectangle(480, 495, 760, 52, 0x090d16, 0.92).setStrokeStyle(2, 0xf6e05e).setVisible(false));
+    this.txtDialogo = fix(this.add.text(480, 495, '', {
+      fontSize: '12px', fill: '#f7fafc', align: 'center', wordWrap: { width: 730 }
+    }).setOrigin(0.5).setVisible(false));
 
     this.actualizarHUD();
+  }
+
+  crearModalMapa() {
+    this.modalMapa = this.add.container(0, 0).setScrollFactor(0).setDepth(50).setVisible(false);
+    const fondo = this.add.rectangle(480, 270, 740, 380, 0x060913, 0.96).setStrokeStyle(3, 0xf6e05e);
+    const titulo = this.add.text(480, 110, '🗺️ MAPA DEL SANTUARIO CELESTIAL', {
+      fontSize: '20px', fontStyle: 'bold', fill: '#f6e05e'
+    }).setOrigin(0.5);
+    this.modalMapa.add([fondo, titulo]);
+
+    const nodos = [
+      { key: 'michilandia', x: 200, y: 270, label: 'MICHILANDIA\n(Aldea Base)', col: 0x48bb78 },
+      { key: 'abismo', x: 340, y: 340, label: 'EL ABISMO\n(Sello 1)', col: 0xb794f4 },
+      { key: 'michiferno', x: 480, y: 340, label: 'MICHIFERNO\n(Sello 2)', col: 0xf56565 },
+      { key: 'escalera', x: 620, y: 260, label: 'ESCALERA\n(Sello 3)', col: 0x63b3ed },
+      { key: 'cielo', x: 750, y: 190, label: 'CIELO + SERAFÍN\n(Sello 4)', col: 0xf6e05e }
+    ];
+
+    const lineas = this.add.graphics();
+    lineas.lineStyle(3, 0x4a5568);
+    lineas.lineBetween(200, 270, 340, 340);
+    lineas.lineBetween(340, 340, 480, 340);
+    lineas.lineBetween(480, 340, 620, 260);
+    lineas.lineBetween(620, 260, 750, 190);
+    this.modalMapa.add(lineas);
+
+    nodos.forEach(n => {
+      const comprado = this.estado.mapas[n.key];
+      const box = this.add.rectangle(n.x, n.y, 118, 54, comprado ? 0x1a202c : 0x0d1117)
+        .setStrokeStyle(2, n.key === this.zonaKey ? 0xffffff : (comprado ? n.col : 0x2d3748));
+      const txt = this.add.text(n.x, n.y, comprado ? (n.key === this.zonaKey ? `📍 ${n.label}` : n.label) : '???\n(Sin Mapa)', {
+        fontSize: '10px', fontStyle: 'bold', fill: comprado ? '#f7fafc' : '#718096', align: 'center'
+      }).setOrigin(0.5);
+      this.modalMapa.add([box, txt]);
+    });
+
+    const cerrar = this.add.text(480, 425, 'Pulsa [Tab] o toca [🗺️ MAPA] para cerrar', {
+      fontSize: '12px', fill: '#90cdf4'
+    }).setOrigin(0.5);
+    this.modalMapa.add(cerrar);
+  }
+
+  alternarMapa() {
+    this.mapaAbierto = !this.mapaAbierto;
+    this.modalMapa.setVisible(this.mapaAbierto);
   }
 
   crearTactil() {
     this.grupoTactil = this.add.container(0, 0).setScrollFactor(0).setDepth(40).setVisible(this.tactilActivo);
     const btn = (x, y, r, txt, down, up) => {
       const c = this.add.circle(x, y, r, 0x1a202c, 0.55).setStrokeStyle(2, 0xf6e05e, 0.7).setInteractive();
-      const l = this.add.text(x, y, txt, { fontSize: '12px', fontStyle: 'bold', fill: '#fff' }).setOrigin(0.5);
+      const l = this.add.text(x, y, txt, { fontSize: '11px', fontStyle: 'bold', fill: '#fff' }).setOrigin(0.5);
       c.on('pointerdown', () => { AudioRetro.iniciar(); c.setAlpha(0.95); down(); });
       c.on('pointerup', () => { c.setAlpha(0.55); if (up) up(); });
       c.on('pointerout', () => { c.setAlpha(0.55); if (up) up(); });
       this.grupoTactil.add([c, l]);
     };
-    btn(60, 440, 28, '◀', () => this.tactil.izq = true, () => this.tactil.izq = false);
-    btn(135, 440, 28, '▶', () => this.tactil.der = true, () => this.tactil.der = false);
-    btn(98, 378, 24, '▲', () => this.tactil.arr = true, () => this.tactil.arr = false);
-    btn(98, 495, 22, '▼', () => this.tactil.abj = true, () => this.tactil.abj = false);
-    btn(890, 440, 30, 'SALTO', () => { this.jumpBuf = 120; });
-    btn(815, 450, 28, 'ESPADA', () => {
+    btn(58, 435, 28, '◀', () => this.tactil.izq = true, () => this.tactil.izq = false);
+    btn(132, 435, 28, '▶', () => this.tactil.der = true, () => this.tactil.der = false);
+    btn(95, 372, 24, '▲', () => this.tactil.arr = true, () => this.tactil.arr = false);
+    btn(95, 492, 22, '▼', () => this.tactil.abj = true, () => this.tactil.abj = false);
+
+    btn(892, 435, 30, 'SALTO', () => { this.jumpBuf = 120; });
+    btn(815, 445, 28, 'ESPADA', () => {
       if (this.puedeAtacar && !this.enDash) {
         let d = this.mirandoDer ? 'der' : 'izq';
         if (this.tactil.arr) d = 'arr';
@@ -610,27 +824,87 @@ class MundoScene extends Phaser.Scene {
         this.atacar(d);
       }
     });
-    btn(890, 368, 24, 'DASH', () => { if (this.puedeDash && !this.enDash) this.dash(); });
-    btn(820, 375, 24, 'RAYO', () => { if (!this.enDash && this.estado.alma >= 33) this.rayo(); });
-    btn(752, 450, 23, 'CURA', () => this.tactil.curar = true, () => this.tactil.curar = false);
+    btn(892, 362, 24, 'DASH', () => { if (this.estado.habilidades.dash && this.puedeDash && !this.enDash) this.dash(); });
+    btn(822, 370, 24, 'RAYO', () => { if (this.estado.habilidades.rayo && !this.enDash && this.estado.alma >= 33) this.rayo(); });
+    btn(750, 445, 23, 'CURA', () => this.tactil.curar = true, () => this.tactil.curar = false);
+    btn(750, 380, 22, 'USAR', () => this.interactuarContextual());
   }
 
   actualizarHUD() {
     const s = this.estado;
+    const totalMuertos = Object.keys(s.guardianesMuertos).length;
     const sellosTxt = s.sellos.map(ok => ok ? '✦' : '✧').join('');
     this.txtHp.setText('♥'.repeat(s.vida) + '♡'.repeat(Math.max(0, s.vidaMax - s.vida)) + (s.modoDios ? ' [DIOS]' : ''));
     this.barAlma.width = Math.max(0, (s.alma / 100) * 140);
-    this.txtStats.setText(`🪙 ${s.monedas}  |  ⚔️ Nv.${s.nivelEspada}  |  Sellos: ${sellosTxt}  |  Guardianes: ${s.guardianesMuertos}/40`);
+    this.txtStats.setText(`🪙 ${s.monedas} | ⚔️ Nv.${s.nivelEspada} | Sellos: ${sellosTxt} | Guardianes: ${totalMuertos}/40`);
   }
 
-  avisar(txt, col = '#f6e05e') {
-    this.banner.setText(txt).setFill(col).setAlpha(1);
-    this.tweens.killTweensOf(this.banner);
-    this.tweens.add({ targets: this.banner, alpha: 0, delay: 1300, duration: 500 });
+  dialogar(texto) {
+    this.cajaDialogo.setVisible(true);
+    this.txtDialogo.setText(texto).setVisible(true);
+    this.time.delayedCall(2600, () => {
+      if (this.cajaDialogo) {
+        this.cajaDialogo.setVisible(false);
+        this.txtDialogo.setVisible(false);
+      }
+    });
+  }
+
+  hitstop(ms) {
+    if (this.physics.world.isPaused) return;
+    this.physics.world.pause();
+    setTimeout(() => { if (this.scene && this.scene.isActive()) this.physics.world.resume(); }, ms);
+  }
+
+  interactuarContextual() {
+    if (ZONAS[this.zonaKey].aldea) {
+      if (Math.abs(this.tate.x - 520) < 75) {
+        const sigZona = ['abismo', 'michiferno', 'escalera', 'cielo'].find(z => !this.estado.mapas[z]);
+        if (!sigZona) {
+          this.dialogar('🗺️ Cartógrafo: "Ya posees todos mis mapas del Santuario Celestial, pequeño viajero."');
+        } else if (this.estado.monedas >= 30) {
+          this.estado.monedas -= 30;
+          this.estado.mapas[sigZona] = true;
+          AudioRetro.moneda();
+          guardarPartida(this.estado);
+          this.actualizarHUD();
+          this.dialogar(`🗺️ Cartógrafo: "Aquí tienes el mapa de ${ZONAS[sigZona].corto}. Pulsa [Tab] para verlo."`);
+        } else {
+          this.dialogar('🗺️ Cartógrafo: "Necesitas 30 🪙 para comprar el siguiente mapa."');
+        }
+      } else if (Math.abs(this.tate.x - 940) < 75) {
+        const costo = this.estado.nivelEspada * 30;
+        if (this.estado.nivelEspada >= 10) {
+          this.dialogar('⚔️ Herrero: "Tu Espada de Miaucero brilla con poder divino máximo (Nv.10)."');
+        } else if (this.estado.monedas >= costo) {
+          this.estado.monedas -= costo;
+          this.estado.nivelEspada++;
+          AudioRetro.faseUp();
+          guardarPartida(this.estado);
+          this.actualizarHUD();
+          this.dialogar(`⚔️ Herrero: "¡Espada forjada a Nivel ${this.estado.nivelEspada}! Daño: ${calcularDanoEspada(this.estado)}."`);
+        } else {
+          this.dialogar(`⚔️ Herrero: "Reúne ${costo} 🪙 para templar la Espada de Miaucero."`);
+        }
+      }
+    } else if (this.zonaKey === 'abismo' || this.zonaKey === 'escalera') {
+      if (Math.abs(this.tate.x - 2050) < 75) {
+        const k = this.zonaKey === 'abismo' ? 'atajoAbismo' : 'atajoEscalera';
+        if (!this.estado.atajos[k]) {
+          this.estado.atajos[k] = true;
+          if (this.palancaObj) this.palancaObj.setTint(0x68d391);
+          AudioRetro.faseUp();
+          guardarPartida(this.estado);
+          this.dialogar('⚙️ ¡Has abierto un atajo permanente hacia Michilandia!');
+        }
+      }
+    }
   }
 
   update(time, delta) {
-    // Atajos privados del creador
+    if (Phaser.Input.Keyboard.JustDown(this.keys.TAB)) this.alternarMapa();
+    if (this.mapaAbierto) return;
+
     if (esCreador()) {
       if (Phaser.Input.Keyboard.JustDown(this.keys.P)) {
         this.estado.modoDios = !this.estado.modoDios;
@@ -638,14 +912,15 @@ class MundoScene extends Phaser.Scene {
         this.estado.alma = 100;
         this.estado.monedas = 9999;
         this.actualizarHUD();
-        this.avisar(this.estado.modoDios ? '🛠️ MODO DIOS + ORO ACTIVADO' : '🛠️ MODO DIOS DESACTIVADO', '#68d391');
+        this.dialogar(this.estado.modoDios ? '🛠️ MODO DIOS + 9999 MONEDAS ACTIVO' : '🛠️ MODO DIOS DESACTIVADO');
       }
       if (Phaser.Input.Keyboard.JustDown(this.keys.O)) {
         this.estado.sellos = [true, true, true, true];
+        this.estado.habilidades = { dash: true, pogo: true, rayo: true, dobleSalto: true };
         this.estado.nivelEspada = 10;
-        this.actualizarHerrero();
+        guardarPartida(this.estado);
         this.actualizarHUD();
-        this.avisar('🛠️ 4 SELLOS DIVINOS + ESPADA NV.10 OBTENIDOS', '#68d391');
+        this.dialogar('🛠️ TODAS LAS HABILIDADES, 4 SELLOS Y ESPADA NV.10 ACTIVADOS');
       }
       if (Phaser.Input.Keyboard.JustDown(this.keys.I)) {
         this.estado.sellos = [true, true, true, true];
@@ -659,83 +934,86 @@ class MundoScene extends Phaser.Scene {
       this.grupoTactil.setVisible(this.tactilActivo);
     }
 
-    if (this.puntoMapa) {
-      this.puntoMapa.x = 372 + (this.tate.x / this.MUNDO_W) * 216;
+    if (Phaser.Input.Keyboard.JustDown(this.keys.E) || Phaser.Input.Keyboard.JustDown(this.keys.R)) {
+      this.interactuarContextual();
     }
 
-    // Interacciones en Michilandia
-    if (ZONAS[this.zonaKey].aldea) {
-      // Fuente curativa
-      if (Math.abs(this.tate.x - 1320) < 55 && (this.estado.vida < this.estado.vidaMax || this.estado.alma < 100)) {
-        this.estado.vida = this.estado.vidaMax;
-        this.estado.alma = 100;
-        AudioRetro.curar();
-        this.actualizarHUD();
-        this.avisar('✨ VIDA Y ALMA RESTAURADAS EN LA FUENTE', '#63b3ed');
-      }
-      // Cartógrafo [E]
-      if (Phaser.Input.Keyboard.JustDown(this.keys.E) && Math.abs(this.tate.x - 520) < 70) {
-        const sigZona = ['abismo', 'michiferno', 'escalera', 'cielo'].find(z => !this.estado.mapas[z]);
-        if (!sigZona) {
-          this.avisar('🗺️ YA TIENES TODOS LOS MAPAS DEL REINO', '#68d391');
-        } else if (this.estado.monedas >= 30) {
-          this.estado.monedas -= 30;
-          this.estado.mapas[sigZona] = true;
-          AudioRetro.moneda();
-          this.actualizarHUD();
-          this.avisar(`🗺️ MAPA DE ${ZONAS[sigZona].nombre.split(' ')[0]} COMPRADO`, '#63b3ed');
-        } else {
-          this.avisar('🪙 NECESITAS 30 MONEDAS PARA EL MAPA', '#f56565');
-        }
-      }
-      // Herrero [R]
-      if (Phaser.Input.Keyboard.JustDown(this.keys.R) && Math.abs(this.tate.x - 920) < 70) {
-        const costo = this.estado.nivelEspada * 30;
-        if (this.estado.nivelEspada >= 10) {
-          this.avisar('⚔️ LA ESPADA DE MIAUCERO YA ESTÁ AL MÁXIMO', '#f6e05e');
-        } else if (this.estado.monedas >= costo) {
-          this.estado.monedas -= costo;
-          this.estado.nivelEspada++;
-          AudioRetro.faseUp();
-          this.actualizarHerrero();
-          this.actualizarHUD();
-          this.avisar(`⚔️ ESPADA FORJADA A NIVEL ${this.estado.nivelEspada}`, '#f6e05e');
-        } else {
-          this.avisar(`🪙 NECESITAS ${costo} MONEDAS PARA FORJAR`, '#f56565');
-        }
-      }
+    // Fuente curativa en Michilandia
+    if (ZONAS[this.zonaKey].aldea && Math.abs(this.tate.x - 1360) < 55 && (this.estado.vida < this.estado.vidaMax || this.estado.alma < 100)) {
+      this.estado.vida = this.estado.vidaMax;
+      this.estado.alma = 100;
+      AudioRetro.curar();
+      guardarPartida(this.estado);
+      this.actualizarHUD();
+      this.dialogar('✨ La Fuente del Santuario ha restaurado tu Vida y tu Alma.');
     }
 
-    // IA de Guardianes y Jefes de Zona
+    // IA diferenciada de Guardianes Menores y de los 4 Jefes de Zona
     this.enemigos.children.iterate(e => {
       if (!e || !e.active) return;
       if (!e.esJefe) {
         e.iaTimer += delta;
-        if (e.iaTimer > 1500) { e.iaTimer = 0; e.dir *= -1; }
-        e.setVelocityX(e.dir * 95);
+        const dist = Phaser.Math.Distance.Between(e.x, e.y, this.tate.x, this.tate.y);
+        if (e.tipoIA === 'perseguidor' && dist < 340) {
+          e.setVelocityX(this.tate.x < e.x ? -155 : 155);
+        } else if (e.tipoIA === 'saltador' && e.iaTimer > 1400 && e.body.touching.down) {
+          e.iaTimer = 0;
+          e.setVelocity(this.tate.x < e.x ? -140 : 140, -480);
+        } else if (e.tipoIA === 'tirador' && dist < 420 && e.iaTimer > 1900) {
+          e.iaTimer = 0;
+          const orb = this.proyEne.create(e.x, e.y, 'orbeAzul');
+          orb.setVelocityX(this.tate.x < e.x ? -260 : 260);
+          this.time.delayedCall(1600, () => { if (orb.active) orb.destroy(); });
+        } else {
+          if (e.iaTimer > 1500) { e.iaTimer = 0; e.dir *= -1; }
+          e.setVelocityX(e.dir * 95);
+        }
       } else {
+        // Actualizar barra de vida del Jefe de Zona
+        if (e.barBg) {
+          e.barBg.setPosition(e.x, e.y - 54);
+          e.barFill.setPosition(e.x - 60, e.y - 54).width = Math.max(0, (e.hp / e.hpMax) * 120);
+          e.txtNombre.setPosition(e.x, e.y - 68);
+        }
         e.atkTimer += delta;
         const dist = Phaser.Math.Distance.Between(e.x, e.y, this.tate.x, this.tate.y);
-        if (dist < 620 && e.atkTimer > 1800) {
+        if (dist < 640 && e.atkTimer > 1750) {
           e.atkTimer = 0;
           const d = this.tate.x < e.x ? -1 : 1;
           e.setTint(0xf56565);
           AudioRetro.telegrafo();
-          this.time.delayedCall(600, () => {
+          this.time.delayedCall(550, () => {
             if (!e.active) return;
             e.clearTint();
             e.setTint(ZONAS[this.zonaKey].color);
-            e.setVelocityX(d * 380);
-            const orbe = this.proyEne.create(e.x, e.y, 'orbeAzul');
-            orbe.setVelocityX(d * 340);
-            this.time.delayedCall(1800, () => { if (orbe.active) orbe.destroy(); });
-            this.time.delayedCall(550, () => { if (e.active) e.setVelocityX(0); });
+            // Cada uno de los 4 Jefes de Zona tiene un ataque distinto
+            if (e.idx === 0) { // Abismo: Embestida sombría
+              e.setVelocityX(d * 440);
+              this.time.delayedCall(550, () => { if (e.active) e.setVelocityX(0); });
+            } else if (e.idx === 1) { // Michiferno: Ráfaga de 3 bolas de fuego
+              [-0.22, 0, 0.22].forEach(ang => {
+                const o = this.proyEne.create(e.x, e.y, 'orbeAzul').setTint(0xf56565);
+                this.physics.velocityFromRotation(d > 0 ? ang : Math.PI - ang, 340, o.body.velocity);
+                this.time.delayedCall(1800, () => { if (o.active) o.destroy(); });
+              });
+            } else if (e.idx === 2) { // Escalera: Salto aéreo + orbe descendente
+              e.setVelocity(d * 220, -620);
+              const o = this.proyEne.create(this.tate.x, e.y - 180, 'lanzaCielo').setVelocityY(360);
+              this.time.delayedCall(1800, () => { if (o.active) o.destroy(); });
+            } else { // Cielo: Nova de 6 orbes dorados
+              for (let k = 0; k < 6; k++) {
+                const a = (Math.PI * 2 / 6) * k;
+                const o = this.proyEne.create(e.x, e.y, 'orbeAzul').setTint(0xf6e05e);
+                this.physics.velocityFromRotation(a, 290, o.body.velocity);
+                this.time.delayedCall(1800, () => { if (o.active) o.destroy(); });
+              }
+            }
           });
         }
       }
     });
 
-    // Movimiento, salto variable, Coyote Time, Dash y Combate
+    // Movimiento, salto variable, doble salto, Coyote Time, Dash y Combate
     const izq = this.cursors.left.isDown || this.keys.A.isDown || this.tactil.izq;
     const der = this.cursors.right.isDown || this.keys.D.isDown || this.tactil.der;
     const arr = this.cursors.up.isDown || this.keys.W.isDown || this.tactil.arr;
@@ -744,7 +1022,12 @@ class MundoScene extends Phaser.Scene {
     const jumpUp = Phaser.Input.Keyboard.JustUp(this.cursors.up) || Phaser.Input.Keyboard.JustUp(this.keys.W) || Phaser.Input.Keyboard.JustUp(this.keys.SPACE);
     const suelo = this.tate.body.touching.down;
 
-    this.coyote = suelo ? 110 : Math.max(0, this.coyote - delta);
+    if (suelo) {
+      this.coyote = 110;
+      this.saltosAire = 0;
+    } else {
+      this.coyote = Math.max(0, this.coyote - delta);
+    }
     this.jumpBuf = jumpDown ? 120 : Math.max(0, this.jumpBuf - delta);
 
     // Curar [Q / H]
@@ -757,6 +1040,7 @@ class MundoScene extends Phaser.Scene {
         this.estado.vida++;
         AudioRetro.curar();
         this.chispas(this.tate.x, this.tate.y, 0xffffff, 14);
+        guardarPartida(this.estado);
         this.actualizarHUD();
       }
       return;
@@ -764,7 +1048,7 @@ class MundoScene extends Phaser.Scene {
       this.tiempoCurando = 0;
     }
 
-    if ((Phaser.Input.Keyboard.JustDown(this.keys.X) || Phaser.Input.Keyboard.JustDown(this.keys.SHIFT)) && this.puedeDash && !this.enDash) {
+    if ((Phaser.Input.Keyboard.JustDown(this.keys.X) || Phaser.Input.Keyboard.JustDown(this.keys.SHIFT)) && this.estado.habilidades.dash && this.puedeDash && !this.enDash) {
       this.dash();
     }
 
@@ -785,11 +1069,19 @@ class MundoScene extends Phaser.Scene {
       }
       if (!suelo) { this.tate.stop(); this.tate.setTexture('tate_jump'); }
 
-      if (this.jumpBuf > 0 && this.coyote > 0) {
-        this.jumpBuf = 0;
-        this.coyote = 0;
-        AudioRetro.salto();
-        this.tate.setVelocityY(-690);
+      if (this.jumpBuf > 0) {
+        if (this.coyote > 0) {
+          this.jumpBuf = 0;
+          this.coyote = 0;
+          AudioRetro.salto();
+          this.tate.setVelocityY(-690);
+        } else if (this.estado.habilidades.dobleSalto && this.saltosAire < 1) {
+          this.jumpBuf = 0;
+          this.saltosAire++;
+          AudioRetro.salto();
+          this.chispas(this.tate.x, this.tate.y + 14, 0xf6e05e, 8);
+          this.tate.setVelocityY(-640);
+        }
       }
       if (jumpUp && this.tate.body.velocity.y < -220) {
         this.tate.setVelocityY(this.tate.body.velocity.y * 0.48);
@@ -800,11 +1092,11 @@ class MundoScene extends Phaser.Scene {
     if ((Phaser.Input.Keyboard.JustDown(this.keys.Z) || Phaser.Input.Keyboard.JustDown(this.keys.J)) && this.puedeAtacar && !this.enDash) {
       let d = this.mirandoDer ? 'der' : 'izq';
       if (arr) d = 'arr';
-      else if (abj && !suelo) d = 'abj';
+      else if (abj && !suelo && this.estado.habilidades.pogo) d = 'abj';
       this.atacar(d);
     }
 
-    if ((Phaser.Input.Keyboard.JustDown(this.keys.C) || Phaser.Input.Keyboard.JustDown(this.keys.K)) && !this.enDash && this.estado.alma >= 33) {
+    if ((Phaser.Input.Keyboard.JustDown(this.keys.C) || Phaser.Input.Keyboard.JustDown(this.keys.K)) && this.estado.habilidades.rayo && !this.enDash && this.estado.alma >= 33) {
       this.rayo();
     }
   }
@@ -837,11 +1129,25 @@ class MundoScene extends Phaser.Scene {
     this.espadaVis.setPosition(hx, hy).setRotation(ang).setVisible(true);
     this.arcoVis.setPosition(hx, hy).setRotation(ang).setVisible(true);
 
-    const dmg = 35 + this.estado.nivelEspada * 12;
+    // Recuperar monedas golpeando tu Sombra estilo Hollow Knight
+    if (this.sombraSprite && this.sombraSprite.active && Phaser.Math.Distance.Between(hx, hy, this.sombraSprite.x, this.sombraSprite.y) < 76) {
+      const rec = this.estado.sombra.monedas;
+      this.estado.monedas += rec;
+      this.estado.alma = 100;
+      this.estado.sombra = null;
+      this.sombraSprite.destroy();
+      AudioRetro.faseUp();
+      guardarPartida(this.estado);
+      this.actualizarHUD();
+      this.dialogar(`👻 ¡Sombra purificada! Has recuperado tus ${rec} 🪙 y tu Alma.`);
+    }
+
+    const dmg = calcularDanoEspada(this.estado);
     this.enemigos.children.iterate(e => {
       if (!e || !e.active) return;
       if (Phaser.Math.Distance.Between(hx, hy, e.x, e.y) < 76) {
         AudioRetro.impacto();
+        this.hitstop(28);
         this.danarEnemigo(e, dmg, hx);
         this.estado.alma = Math.min(100, this.estado.alma + 20);
         this.actualizarHUD();
@@ -849,6 +1155,8 @@ class MundoScene extends Phaser.Scene {
           AudioRetro.pogo();
           this.tate.setVelocityY(-610);
           this.puedeDash = true;
+        } else {
+          this.tate.setVelocityX(dir === 'der' ? -150 : (dir === 'izq' ? 150 : 0));
         }
       }
     });
@@ -880,6 +1188,7 @@ class MundoScene extends Phaser.Scene {
   danarEnemigo(e, dmg, hitX) {
     e.hp -= dmg;
     e.setTintFill(0xffffff);
+    if (!e.esJefe) e.setVelocityX(e.x < hitX ? -180 : 180);
     this.chispas(e.x, e.y, 0xfefcbf, 8);
     this.time.delayedCall(75, () => {
       if (e.active) { e.clearTint(); e.setTint(ZONAS[this.zonaKey].color); }
@@ -888,14 +1197,18 @@ class MundoScene extends Phaser.Scene {
     if (e.hp <= 0) {
       if (e.esJefe) {
         this.estado.sellos[e.idx] = true;
+        this.estado.habilidades[e.premioHab] = true;
         this.estado.monedas += 65;
+        if (e.barBg) { e.barBg.destroy(); e.barFill.destroy(); e.txtNombre.destroy(); }
         AudioRetro.faseUp();
         this.cameras.main.shake(260, 0.02);
-        this.avisar(`✦ ¡${e.nombre} DERROTADO! SELLO ${e.idx + 1}/4 OBTENIDO (+65 🪙)`, '#f6e05e');
+        guardarPartida(this.estado);
+        this.dialogar(`✦ ¡${e.nombre} VENCIDO! Habilidad desbloqueada: ${e.premioNombre} (+65 🪙)`);
       } else {
-        this.estado.guardianesMuertos = Math.min(40, this.estado.guardianesMuertos + 1);
-        this.estado.monedas += 12;
+        this.estado.guardianesMuertos[e.idUnico] = true;
+        this.estado.monedas += 14;
         AudioRetro.moneda();
+        guardarPartida(this.estado);
       }
       this.chispas(e.x, e.y, 0xf6e05e, 18);
       e.destroy();
@@ -907,15 +1220,25 @@ class MundoScene extends Phaser.Scene {
     if (this.invulnerable || this.enDash || this.estado.modoDios) return;
     this.invulnerable = true;
     AudioRetro.dano();
+    this.hitstop(42);
     this.estado.vida = Math.max(0, this.estado.vida - cant);
     this.actualizarHUD();
     this.cameras.main.shake(180, 0.016);
-    this.tate.setTint(0xf56565);
-    this.tate.setVelocity(this.tate.x < srcX ? -280 : 280, -250);
+    this.tate.setTint(0xf56565).setVelocity(this.tate.x < srcX ? -280 : 280, -250);
 
     if (this.estado.vida <= 0) {
-      // Respawn seguro en Michilandia conservando tus sellos y espada
+      // Penalización estilo Hollow Knight: deja tu Sombra con tus monedas donde caíste
+      if (this.estado.monedas > 0) {
+        this.estado.sombra = {
+          zona: this.zonaKey,
+          x: Phaser.Math.Clamp(this.tate.x, 120, this.MUNDO_W - 120),
+          y: Math.min(this.tate.y, 820),
+          monedas: this.estado.monedas
+        };
+        this.estado.monedas = 0;
+      }
       this.estado.vida = this.estado.vidaMax;
+      guardarPartida(this.estado);
       this.scene.start('MundoScene', { zona: 'michilandia', estado: this.estado });
       return;
     }
@@ -933,7 +1256,7 @@ class MundoScene extends Phaser.Scene {
 }
 
 // ==========================================
-// 7. ARENA FINAL: SERAFÍN DE LA LLAMA AZUL (4 FASES)
+// 8. ARENA FINAL: SERAFÍN DE LA LLAMA AZUL (CON CONTROLES TÁCTILES + HITBOX PRECISA)
 // ==========================================
 class ArenaJefeScene extends Phaser.Scene {
   constructor() { super('ArenaJefeScene'); }
@@ -944,10 +1267,11 @@ class ArenaJefeScene extends Phaser.Scene {
   }
 
   create() {
+    this.input.addPointer(3);
     this.cameras.main.setBackgroundColor('#060913');
     this.cameras.main.fadeIn(400, 0, 0, 0);
-    AudioRetro.enJefeFinal = true;
-    AudioRetro.fase = 1;
+    AudioRetro.temaActual = 'serafin';
+    AudioRetro.faseJefe = 1;
 
     this.SUELO_Y = 476;
     this.estado.vida = this.estado.vidaMax;
@@ -956,14 +1280,16 @@ class ArenaJefeScene extends Phaser.Scene {
     this.puedeAtacar = true;
     this.enDash = false;
     this.puedeDash = true;
+    this.saltosAire = 0;
     this.invulnerable = false;
     this.tiempoCurando = 0;
     this.coyote = 0;
     this.jumpBuf = 0;
     this.fin = false;
     this.tInicio = this.time.now;
+    this.tactil = { izq: false, der: false, arr: false, abj: false, curar: false };
+    this.tactilActivo = !this.sys.game.device.os.desktop;
 
-    // Fondo santuario
     const bg = this.add.graphics();
     bg.fillStyle(0x0d1322, 0.92);
     for (let x = 110; x <= 850; x += 245) bg.fillRect(x - 24, 40, 48, 440);
@@ -983,9 +1309,10 @@ class ArenaJefeScene extends Phaser.Scene {
     this.espadaVis = this.add.sprite(this.tate.x, this.tate.y, 'espada_miaucero').setDepth(9).setVisible(false);
     this.arcoVis = this.add.sprite(this.tate.x, this.tate.y, 'arcoCorte').setDepth(9).setVisible(false);
 
+    // Hitbox ajustada exactamente al cuerpo del Serafín (54x76)
     this.jefe = this.physics.add.sprite(740, 415, 'serafin_0');
     this.jefe.play('serafin_anim');
-    this.jefe.setCollideWorldBounds(true).body.setSize(68, 84);
+    this.jefe.setCollideWorldBounds(true).body.setSize(54, 76);
     this.jefe.setDepth(7);
     this.jefe.hp = 1800;
     this.jefe.hpMax = 1800;
@@ -1026,7 +1353,7 @@ class ArenaJefeScene extends Phaser.Scene {
       if (!r.hit) {
         r.hit = true;
         this.hitstop(45);
-        this.danarJefe(150 + this.estado.nivelEspada * 12, true);
+        this.danarJefe(calcularDanoRayo(this.estado), true);
       }
     });
 
@@ -1034,14 +1361,17 @@ class ArenaJefeScene extends Phaser.Scene {
     this.keys = this.input.keyboard.addKeys({
       W: 'W', A: 'A', S: 'S', D: 'D', SPACE: 'SPACE',
       Z: 'Z', J: 'J', X: 'X', SHIFT: 'SHIFT',
-      C: 'C', K: 'K', Q: 'Q', H: 'H', P: 'P', O: 'O', I: 'I'
+      C: 'C', K: 'K', Q: 'Q', H: 'H', T: 'T', P: 'P', O: 'O', I: 'I'
     });
 
-    // HUD de batalla final
     this.add.image(34, 34, 'tate_0').setScale(0.85).setDepth(20);
     this.txtHp = this.add.text(66, 12, '', { fontSize: '18px', fontStyle: 'bold', fill: '#f7fafc' }).setDepth(20);
     this.add.rectangle(185, 42, 164, 12, 0x1a202c).setStrokeStyle(1, 0x4a5568).setDepth(20);
     this.barAlma = this.add.rectangle(105, 42, 53, 8, 0x63b3ed).setOrigin(0, 0.5).setDepth(21);
+
+    const btnAudio = this.add.rectangle(912, 24, 62, 28, 0x1a202c).setInteractive({ useHandCursor: true }).setStrokeStyle(1, 0xf6e05e).setDepth(25);
+    this.txtAudio = this.add.text(912, 24, AudioRetro.mute ? '🔇 OFF' : '🔊 ON', { fontSize: '10px', fontStyle: 'bold', fill: '#f6e05e' }).setOrigin(0.5).setDepth(26);
+    btnAudio.on('pointerdown', () => this.txtAudio.setText(AudioRetro.alternarMute() ? '🔇 OFF' : '🔊 ON'));
 
     this.add.text(480, 486, 'SERAFÍN DE LA LLAMA AZUL — CUMBRE DEL JUICIO DIVINO', {
       fontSize: '12px', fontStyle: 'bold', fill: '#f6e05e', stroke: '#000', strokeThickness: 3
@@ -1054,8 +1384,38 @@ class ArenaJefeScene extends Phaser.Scene {
       fontSize: '17px', fontStyle: 'bold', fill: '#f6e05e', stroke: '#000', strokeThickness: 4
     }).setOrigin(0.5).setDepth(25).setAlpha(0);
 
+    this.crearTactilArena();
     this.actualizarHUD();
     this.time.delayedCall(1000, () => this.iaJefe());
+  }
+
+  crearTactilArena() {
+    this.grupoTactil = this.add.container(0, 0).setDepth(40).setVisible(this.tactilActivo);
+    const btn = (x, y, r, txt, down, up) => {
+      const c = this.add.circle(x, y, r, 0x1a202c, 0.55).setStrokeStyle(2, 0xf6e05e, 0.7).setInteractive();
+      const l = this.add.text(x, y, txt, { fontSize: '11px', fontStyle: 'bold', fill: '#fff' }).setOrigin(0.5);
+      c.on('pointerdown', () => { AudioRetro.iniciar(); c.setAlpha(0.95); down(); });
+      c.on('pointerup', () => { c.setAlpha(0.55); if (up) up(); });
+      c.on('pointerout', () => { c.setAlpha(0.55); if (up) up(); });
+      this.grupoTactil.add([c, l]);
+    };
+    btn(58, 435, 28, '◀', () => this.tactil.izq = true, () => this.tactil.izq = false);
+    btn(132, 435, 28, '▶', () => this.tactil.der = true, () => this.tactil.der = false);
+    btn(95, 372, 24, '▲', () => this.tactil.arr = true, () => this.tactil.arr = false);
+    btn(95, 492, 22, '▼', () => this.tactil.abj = true, () => this.tactil.abj = false);
+
+    btn(892, 435, 30, 'SALTO', () => { this.jumpBuf = 120; });
+    btn(815, 445, 28, 'ESPADA', () => {
+      if (this.puedeAtacar && !this.enDash) {
+        let d = this.mirandoDer ? 'der' : 'izq';
+        if (this.tactil.arr) d = 'arr';
+        else if (this.tactil.abj && !this.tate.body.touching.down) d = 'abj';
+        this.atacar(d);
+      }
+    });
+    btn(892, 362, 24, 'DASH', () => { if (this.puedeDash && !this.enDash) this.ejecutarDash(); });
+    btn(822, 370, 24, 'RAYO', () => { if (!this.enDash && this.estado.alma >= 33) this.lanzarRayo(); });
+    btn(750, 445, 23, 'CURA', () => this.tactil.curar = true, () => this.tactil.curar = false);
   }
 
   actualizarHUD() {
@@ -1077,6 +1437,33 @@ class ArenaJefeScene extends Phaser.Scene {
     setTimeout(() => { if (this.scene && this.scene.isActive()) this.physics.world.resume(); }, ms);
   }
 
+  ejecutarDash() {
+    this.enDash = true;
+    this.puedeDash = false;
+    AudioRetro.dash();
+    this.tate.setAlpha(0.55).setTint(0x63b3ed);
+    this.tate.body.setGravityY(0);
+    this.tate.setVelocity(this.mirandoDer ? 740 : -740, 0);
+    this.time.delayedCall(185, () => {
+      this.enDash = false;
+      this.tate.setAlpha(1);
+      if (!this.invulnerable) this.tate.clearTint();
+      this.tate.setVelocityX(0);
+    });
+    this.time.delayedCall(720, () => { this.puedeDash = true; });
+  }
+
+  lanzarRayo() {
+    this.estado.alma -= 33;
+    this.actualizarHUD();
+    AudioRetro.hechizo();
+    const d = this.mirandoDer ? 1 : -1;
+    const r = this.rayosTate.create(this.tate.x + d * 38, this.tate.y, 'rayoTate');
+    r.setFlipX(!this.mirandoDer).setVelocityX(d * 880);
+    r.hit = false;
+    this.time.delayedCall(1200, () => { if (r.active) r.destroy(); });
+  }
+
   update(time, delta) {
     if (this.fin) return;
 
@@ -1092,20 +1479,26 @@ class ArenaJefeScene extends Phaser.Scene {
       if (Phaser.Input.Keyboard.JustDown(this.keys.I)) this.danarJefe(this.jefe.hp, true);
     }
 
+    if (Phaser.Input.Keyboard.JustDown(this.keys.T)) {
+      this.tactilActivo = !this.tactilActivo;
+      this.grupoTactil.setVisible(this.tactilActivo);
+    }
+
     this.aura.setPosition(this.jefe.x, this.jefe.y);
 
-    const izq = this.cursors.left.isDown || this.keys.A.isDown;
-    const der = this.cursors.right.isDown || this.keys.D.isDown;
-    const arr = this.cursors.up.isDown || this.keys.W.isDown;
-    const abj = this.cursors.down.isDown || this.keys.S.isDown;
+    const izq = this.cursors.left.isDown || this.keys.A.isDown || this.tactil.izq;
+    const der = this.cursors.right.isDown || this.keys.D.isDown || this.tactil.der;
+    const arr = this.cursors.up.isDown || this.keys.W.isDown || this.tactil.arr;
+    const abj = this.cursors.down.isDown || this.keys.S.isDown || this.tactil.abj;
     const jumpDown = Phaser.Input.Keyboard.JustDown(this.cursors.up) || Phaser.Input.Keyboard.JustDown(this.keys.W) || Phaser.Input.Keyboard.JustDown(this.keys.SPACE);
     const jumpUp = Phaser.Input.Keyboard.JustUp(this.cursors.up) || Phaser.Input.Keyboard.JustUp(this.keys.W) || Phaser.Input.Keyboard.JustUp(this.keys.SPACE);
     const suelo = this.tate.body.touching.down;
 
-    this.coyote = suelo ? 110 : Math.max(0, this.coyote - delta);
+    if (suelo) { this.coyote = 110; this.saltosAire = 0; }
+    else { this.coyote = Math.max(0, this.coyote - delta); }
     this.jumpBuf = jumpDown ? 120 : Math.max(0, this.jumpBuf - delta);
 
-    if ((this.keys.Q.isDown || this.keys.H.isDown) && suelo && !this.enDash && this.estado.alma >= 33 && this.estado.vida < this.estado.vidaMax) {
+    if ((this.keys.Q.isDown || this.keys.H.isDown || this.tactil.curar) && suelo && !this.enDash && this.estado.alma >= 33 && this.estado.vida < this.estado.vidaMax) {
       this.tate.setVelocityX(0);
       this.tiempoCurando += delta;
       if (this.tiempoCurando >= 1000) {
@@ -1121,19 +1514,7 @@ class ArenaJefeScene extends Phaser.Scene {
     }
 
     if ((Phaser.Input.Keyboard.JustDown(this.keys.X) || Phaser.Input.Keyboard.JustDown(this.keys.SHIFT)) && this.puedeDash && !this.enDash) {
-      this.enDash = true;
-      this.puedeDash = false;
-      AudioRetro.dash();
-      this.tate.setAlpha(0.55).setTint(0x63b3ed);
-      this.tate.body.setGravityY(0);
-      this.tate.setVelocity(this.mirandoDer ? 740 : -740, 0);
-      this.time.delayedCall(185, () => {
-        this.enDash = false;
-        this.tate.setAlpha(1);
-        if (!this.invulnerable) this.tate.clearTint();
-        this.tate.setVelocityX(0);
-      });
-      this.time.delayedCall(720, () => { this.puedeDash = true; });
+      this.ejecutarDash();
     }
 
     if (!this.enDash) {
@@ -1153,11 +1534,12 @@ class ArenaJefeScene extends Phaser.Scene {
       }
       if (!suelo) { this.tate.stop(); this.tate.setTexture('tate_jump'); }
 
-      if (this.jumpBuf > 0 && this.coyote > 0) {
-        this.jumpBuf = 0;
-        this.coyote = 0;
-        AudioRetro.salto();
-        this.tate.setVelocityY(-700);
+      if (this.jumpBuf > 0) {
+        if (this.coyote > 0) {
+          this.jumpBuf = 0; this.coyote = 0; AudioRetro.salto(); this.tate.setVelocityY(-700);
+        } else if (this.estado.habilidades.dobleSalto && this.saltosAire < 1) {
+          this.jumpBuf = 0; this.saltosAire++; AudioRetro.salto(); this.tate.setVelocityY(-645);
+        }
       }
       if (jumpUp && this.tate.body.velocity.y < -220) {
         this.tate.setVelocityY(this.tate.body.velocity.y * 0.48);
@@ -1173,14 +1555,7 @@ class ArenaJefeScene extends Phaser.Scene {
     }
 
     if ((Phaser.Input.Keyboard.JustDown(this.keys.C) || Phaser.Input.Keyboard.JustDown(this.keys.K)) && !this.enDash && this.estado.alma >= 33) {
-      this.estado.alma -= 33;
-      this.actualizarHUD();
-      AudioRetro.hechizo();
-      const d = this.mirandoDer ? 1 : -1;
-      const r = this.rayosTate.create(this.tate.x + d * 38, this.tate.y, 'rayoTate');
-      r.setFlipX(!this.mirandoDer).setVelocityX(d * 880);
-      r.hit = false;
-      this.time.delayedCall(1200, () => { if (r.active) r.destroy(); });
+      this.lanzarRayo();
     }
   }
 
@@ -1196,11 +1571,10 @@ class ArenaJefeScene extends Phaser.Scene {
     this.espadaVis.setPosition(hx, hy).setRotation(ang).setVisible(true);
     this.arcoVis.setPosition(hx, hy).setRotation(ang).setVisible(true);
 
-    if (Phaser.Math.Distance.Between(hx, hy, this.jefe.x, this.jefe.y) < 92) {
+    if (Phaser.Math.Distance.Between(hx, hy, this.jefe.x, this.jefe.y) < 88) {
       AudioRetro.impacto();
       this.hitstop(32);
-      const dmg = 45 + this.estado.nivelEspada * 12;
-      this.danarJefe(dmg, false);
+      this.danarJefe(calcularDanoEspada(this.estado), false);
       this.estado.alma = Math.min(100, this.estado.alma + 22);
       this.actualizarHUD();
       if (dir === 'abj') { AudioRetro.pogo(); this.tate.setVelocityY(-625); this.puedeDash = true; }
@@ -1296,7 +1670,7 @@ class ArenaJefeScene extends Phaser.Scene {
   liberarOndas() {
     this.cameras.main.shake(150, 0.012);
     [-1, 1].forEach(d => {
-      const o = this.ondasJefe.create(this.jefe.x + d * 30, this.SUELO_Y - 21, 'ondaChoque').setVelocityX(d * (330 + this.jefe.fase * 32));
+      const o = this.ondasJefe.create(this.jefe.x + dir * 30, this.SUELO_Y - 21, 'ondaChoque').setVelocityX(d * (330 + this.jefe.fase * 32));
       this.time.delayedCall(2400, () => { if (o.active) o.destroy(); });
     });
   }
@@ -1315,13 +1689,13 @@ class ArenaJefeScene extends Phaser.Scene {
     if (fuerte) this.cameras.main.shake(170, 0.015);
 
     if (this.jefe.fase === 1 && this.jefe.hp <= 1350) {
-      this.jefe.fase = 2; AudioRetro.fase = 2; AudioRetro.faseUp();
+      this.jefe.fase = 2; AudioRetro.faseJefe = 2; AudioRetro.faseUp();
       this.avisar('⚡ FASE 2: LLAMA AZUL DESATADA', '#63b3ed');
     } else if (this.jefe.fase === 2 && this.jefe.hp <= 900) {
-      this.jefe.fase = 3; AudioRetro.fase = 3; AudioRetro.faseUp();
+      this.jefe.fase = 3; AudioRetro.faseJefe = 3; AudioRetro.faseUp();
       this.avisar('🔮 FASE 3: NOVA CELESTIAL', '#b794f4');
     } else if (this.jefe.fase === 3 && this.jefe.hp <= 450) {
-      this.jefe.fase = 4; AudioRetro.fase = 4; AudioRetro.faseUp();
+      this.jefe.fase = 4; AudioRetro.faseJefe = 4; AudioRetro.faseUp();
       this.avisar('🔥 FASE 4: ASCENSIÓN DEL JUICIO FINAL', '#f56565');
     }
 
@@ -1360,7 +1734,7 @@ class ArenaJefeScene extends Phaser.Scene {
 }
 
 // ==========================================
-// 8. ESCENA DE RESULTADO FINAL
+// 9. ESCENA DE RESULTADO FINAL
 // ==========================================
 class EscenaResultado extends Phaser.Scene {
   constructor() { super('EscenaResultado'); }
@@ -1376,6 +1750,8 @@ class EscenaResultado extends Phaser.Scene {
     g.lineStyle(3, this.victoria ? 0xf6e05e : 0xf56565);
     g.strokeRect(30, 25, 900, 490);
 
+    const totalMuertos = Object.keys(this.estado.guardianesMuertos || {}).length;
+
     if (this.victoria) {
       const t = this.add.sprite(430, 160, 'tate_0').setScale(2.3);
       t.play('tate_caminar');
@@ -1386,7 +1762,7 @@ class EscenaResultado extends Phaser.Scene {
       }).setOrigin(0.5);
 
       this.add.text(480, 320, [
-        `El Serafín de la Llama Azul ha caído en ${this.segs} segundos (Guardianes derrotados: ${this.estado.guardianesMuertos}/40).`,
+        `El Serafín de la Llama Azul ha caído en ${this.segs} segundos (Guardianes derrotados: ${totalMuertos}/40).`,
         'La luz celestial se purifica y Tate se reúne por fin con su hermano Blanco.'
       ].join('\n'), {
         fontSize: '14px', fill: '#e2e8f0', align: 'center', lineSpacing: 8
