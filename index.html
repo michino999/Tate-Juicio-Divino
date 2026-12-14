@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Tate: Juicio Divino — Edición Suprema</title>
+  <title>Tate: Juicio Divino — Edición Completa</title>
   <script src="https://cdn.jsdelivr.net/npm/phaser@3.80.1/dist/phaser.min.js"></script>
   <style>
     * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
@@ -31,300 +31,198 @@
 <body>
 <script>
 // ==========================================
-// 1. VERIFICACIÓN EXCLUSIVA DEL CREADOR (SOLO TU NAVEGADOR)
+// 1. ACCESO PRIVADO DEL CREADOR (SOLO TU NAVEGADOR)
 // ==========================================
-const DEV_STORAGE_KEY = 'tate_dev_master_key';
-const DEV_SECRET_TOKEN = 'michino999_ok';
+const DEV_KEY = 'tate_dev_master_key';
+const DEV_TOKEN = 'michino999_ok';
 const BEST_TIME_KEY = 'tate_juicio_best_time';
 
-(function verificarAccesoCreador() {
-  const params = new URLSearchParams(window.location.search);
-  if (params.get('dev') === 'michino999') {
-    localStorage.setItem(DEV_STORAGE_KEY, DEV_SECRET_TOKEN);
+(function checkDev() {
+  const p = new URLSearchParams(window.location.search);
+  if (p.get('dev') === 'michino999') {
+    localStorage.setItem(DEV_KEY, DEV_TOKEN);
     window.history.replaceState({}, document.title, window.location.pathname);
   }
 })();
 
-function esCreadorAutorizado() {
-  return localStorage.getItem(DEV_STORAGE_KEY) === DEV_SECRET_TOKEN;
+function esCreador() {
+  return localStorage.getItem(DEV_KEY) === DEV_TOKEN;
 }
 
 // ==========================================
-// 2. MOTOR DE AUDIO DINÁMICO (WEB AUDIO API)
+// 2. MOTOR DE AUDIO RETRO (WEB AUDIO API)
 // ==========================================
 const AudioRetro = {
   ctx: null,
-  silenciado: false,
-  musicaIniciada: false,
-  faseActual: 1,
+  mute: false,
+  started: false,
+  fase: 1,
+  enJefeFinal: false,
 
   iniciar() {
     if (!this.ctx) this.ctx = new (window.AudioContext || window.webkitAudioContext)();
     if (this.ctx.state === 'suspended') this.ctx.resume();
-    if (!this.musicaIniciada) {
-      this.musicaIniciada = true;
-      this.iniciarMusicaAdaptativa();
+    if (!this.started) {
+      this.started = true;
+      this.loopMusica();
     }
   },
 
-  tocarTono(f1, f2, dur, tipo = 'square', vol = 0.055) {
-    if (this.silenciado || !this.ctx) return;
+  tono(f1, f2, dur, tipo = 'square', vol = 0.05) {
+    if (this.mute || !this.ctx) return;
     const now = this.ctx.currentTime;
     const osc = this.ctx.createOscillator();
-    const gain = this.ctx.createGain();
+    const g = this.ctx.createGain();
     osc.type = tipo;
     osc.frequency.setValueAtTime(f1, now);
     if (f2 !== f1) osc.frequency.exponentialRampToValueAtTime(Math.max(20, f2), now + dur);
-    gain.gain.setValueAtTime(vol, now);
-    gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
-    osc.connect(gain);
-    gain.connect(this.ctx.destination);
+    g.gain.setValueAtTime(vol, now);
+    g.gain.exponentialRampToValueAtTime(0.001, now + dur);
+    osc.connect(g);
+    g.connect(this.ctx.destination);
     osc.start(now);
     osc.stop(now + dur);
   },
 
-  espada() { this.tocarTono(760, 150, 0.10, 'sawtooth', 0.06); },
-  impactoEspada() {
-    this.tocarTono(240, 95, 0.09, 'square', 0.08);
-    this.tocarTono(940, 440, 0.08, 'triangle', 0.06);
-  },
-  pogo() { this.tocarTono(440, 980, 0.14, 'triangle', 0.085); },
-  salto() { this.tocarTono(220, 490, 0.12, 'square', 0.045); },
-  dash() { this.tocarTono(580, 140, 0.15, 'triangle', 0.075); },
-  hechizo() {
-    this.tocarTono(320, 980, 0.22, 'sawtooth', 0.095);
-    setTimeout(() => this.tocarTono(660, 190, 0.28, 'square', 0.075), 55);
-  },
-  telegrafo() { this.tocarTono(480, 720, 0.18, 'sine', 0.065); },
-  pilarLuz() { this.tocarTono(180, 640, 0.32, 'sawtooth', 0.08); },
+  espada() { this.tono(740, 150, 0.09, 'sawtooth', 0.055); },
+  impacto() { this.tono(250, 95, 0.08, 'square', 0.075); },
+  pogo() { this.tono(440, 960, 0.13, 'triangle', 0.08); },
+  salto() { this.tono(220, 480, 0.11, 'square', 0.04); },
+  dash() { this.tono(580, 140, 0.14, 'triangle', 0.07); },
+  hechizo() { this.tono(320, 980, 0.22, 'sawtooth', 0.09); },
+  telegrafo() { this.tono(480, 720, 0.16, 'sine', 0.06); },
+  pilar() { this.tono(180, 640, 0.30, 'sawtooth', 0.08); },
   curar() {
-    this.tocarTono(392, 587, 0.16, 'sine', 0.07);
-    setTimeout(() => this.tocarTono(587, 880, 0.24, 'sine', 0.08), 110);
+    this.tono(392, 587, 0.15, 'sine', 0.065);
+    setTimeout(() => this.tono(587, 880, 0.22, 'sine', 0.075), 100);
   },
-  dano() { this.tocarTono(160, 38, 0.28, 'sawtooth', 0.12); },
-  cambioFase() {
-    this.tocarTono(165, 550, 0.45, 'sawtooth', 0.11);
-    setTimeout(() => this.tocarTono(220, 740, 0.55, 'square', 0.09), 140);
+  moneda() { this.tono(880, 1320, 0.10, 'sine', 0.055); },
+  dano() { this.tono(160, 38, 0.25, 'sawtooth', 0.11); },
+  faseUp() {
+    this.tono(165, 550, 0.40, 'sawtooth', 0.10);
+    setTimeout(() => this.tono(220, 740, 0.50, 'square', 0.085), 130);
   },
 
-  iniciarMusicaAdaptativa() {
-    const escalaBase = [110.00, 110.00, 130.81, 146.83, 110.00, 98.00, 130.81, 146.83];
-    const escalaFuria = [110.00, 164.81, 146.83, 130.81, 110.00, 174.61, 164.81, 130.81];
-    const escalaFinal = [130.81, 196.00, 185.00, 164.81, 130.81, 220.00, 196.00, 164.81];
-    let paso = 0;
-
-    const loop = () => {
-      const intervalo = this.faseActual >= 4 ? 200 : (this.faseActual === 3 ? 235 : (this.faseActual === 2 ? 280 : 340));
-      if (!this.silenciado && this.ctx && this.ctx.state === 'running') {
-        const notas = this.faseActual >= 4 ? escalaFinal : (this.faseActual >= 2 ? escalaFuria : escalaBase);
-        const f = notas[paso % notas.length];
-        this.tocarTono(f, f * 0.98, 0.28, 'triangle', 0.026);
-        if (paso % 2 === 0) {
-          const mult = this.faseActual >= 3 ? 3 : 2;
-          this.tocarTono(f * mult, f * mult * 0.99, 0.15, 'sine', 0.015);
-        }
-        paso++;
+  loopMusica() {
+    const exp = [220, 261.63, 329.63, 293.66, 196, 246.94, 293.66, 261.63];
+    const boss = [110, 164.81, 146.83, 130.81, 110, 174.61, 164.81, 130.81];
+    let step = 0;
+    const tick = () => {
+      const ms = this.enJefeFinal ? (this.fase >= 4 ? 210 : 270) : 340;
+      if (!this.mute && this.ctx && this.ctx.state === 'running') {
+        const seq = this.enJefeFinal ? boss : exp;
+        const f = seq[step % seq.length];
+        this.tono(f, f * 0.99, 0.26, this.enJefeFinal ? 'triangle' : 'sine', 0.02);
+        step++;
       }
-      setTimeout(loop, intervalo);
+      setTimeout(tick, ms);
     };
-    loop();
+    tick();
   }
 };
 
 // ==========================================
 // 3. GENERADOR DE TEXTURAS PIXEL ART
 // ==========================================
-function dibujarMatrizPixel(scene, key, matriz, paleta, escala = 2) {
+function mkSprite(scene, key, rows, pal, sc = 2) {
   if (scene.textures.exists(key)) return;
-  const h = matriz.length;
-  const w = matriz[0].length;
   const g = scene.make.graphics({ add: false });
-  for (let y = 0; y < h; y++) {
-    for (let x = 0; x < w; x++) {
-      const c = matriz[y][x];
-      if (c !== '.' && paleta[c]) {
-        g.fillStyle(paleta[c], 1);
-        g.fillRect(x * escala, y * escala, escala, escala);
+  for (let y = 0; y < rows.length; y++) {
+    for (let x = 0; x < rows[y].length; x++) {
+      const c = rows[y][x];
+      if (c !== '.' && pal[c]) {
+        g.fillStyle(pal[c], 1);
+        g.fillRect(x * sc, y * sc, sc, sc);
       }
     }
   }
-  g.generateTexture(key, w * escala, h * escala);
+  g.generateTexture(key, rows[0].length * sc, rows.length * sc);
   g.destroy();
 }
 
 function generarRecursos(scene) {
   if (scene.textures.exists('tate_0')) return;
+  const pT = { K: 0x0b0d12, G: 0x525866, D: 0x2d323b, P: 0xd8b4b8, W: 0xffffff, C: 0x3b3354, L: 0x554975, S: 0x1e1a2b };
 
-  const palTate = {
-    'K': 0x0b0d12, 'G': 0x525866, 'D': 0x2d323b, 'P': 0xd8b4b8,
-    'W': 0xffffff, 'C': 0x3b3354, 'L': 0x554975, 'S': 0x1e1a2b
-  };
+  mkSprite(scene, 'tate_0', [
+    '......KK........KK......','.....KPKK......KKPK.....','....KPPGGKKKKKKGGPPK....',
+    '....KPGGGGDGGDGGGGPK....','....KGGGGGDGGDGGGGGK....','....KGGGGGGGGGGGGGGK....',
+    '....KGGGGWWGGWWGGGGK....','....KGGGGWWGGWWGGGGK....','.....KGGGGPPPPGGGGK.....',
+    '......KKKKKKKKKKKK......','.....KSSSSSSSSSSSSK.....','....KCCLLCCCCCCLLCCK....',
+    '...KCCLLCCCCCCCCLLCCK...','..KCCLLCCCCCCCCCCLLCCK..','.KCCLLCCCCCCCCCCCCLLCCK.',
+    'KCCLLCCCCCCCCCCCCCCLLCCK','.KK.KCCK.KCCCCK.KCCK.KK.','....KK...KK..KK...KK....'
+  ], pT, 2);
 
-  dibujarMatrizPixel(scene, 'tate_0', [
-    '......KK........KK......',
-    '.....KPKK......KKPK.....',
-    '....KPPGGKKKKKKGGPPK....',
-    '....KPGGGGDGGDGGGGPK....',
-    '....KGGGGGDGGDGGGGGK....',
-    '....KGGGGGGGGGGGGGGK....',
-    '....KGGGGWWGGWWGGGGK....',
-    '....KGGGGWWGGWWGGGGK....',
-    '.....KGGGGPPPPGGGGK.....',
-    '......KKKKKKKKKKKK......',
-    '.....KSSSSSSSSSSSSK.....',
-    '....KCCLLCCCCCCLLCCK....',
-    '...KCCLLCCCCCCCCLLCCK...',
-    '..KCCLLCCCCCCCCCCLLCCK..',
-    '.KCCLLCCCCCCCCCCCCLLCCK.',
-    'KCCLLCCCCCCCCCCCCCCLLCCK',
-    '.KK.KCCK.KCCCCK.KCCK.KK.',
-    '....KK...KK..KK...KK....'
-  ], palTate, 2);
+  mkSprite(scene, 'tate_1', [
+    '......KK........KK......','.....KPKK......KKPK.....','....KPPGGKKKKKKGGPPK....',
+    '....KPGGGGDGGDGGGGPK....','....KGGGGGDGGDGGGGGK....','....KGGGGGGGGGGGGGGK....',
+    '....KGGGGWWGGWWGGGGK....','....KGGGGWWGGWWGGGGK....','.....KGGGGPPPPGGGGK.....',
+    '......KKKKKKKKKKKK......','....KSSSSSSSSSSSSSSK....','..KKCCLLCCCCCCCCLLCCKK..',
+    '.KCCCLLCCCCCCCCCCLLCCCK.','KCCCLLCCCCCCCCCCCCLLCCCK','KCCLLCCCCCCCCCCCCCCLLCCK',
+    '.KK.KCCK..KCCK..KCCK.KK.','...KK......KK......KK...','........................'
+  ], pT, 2);
 
-  dibujarMatrizPixel(scene, 'tate_1', [
-    '......KK........KK......',
-    '.....KPKK......KKPK.....',
-    '....KPPGGKKKKKKGGPPK....',
-    '....KPGGGGDGGDGGGGPK....',
-    '....KGGGGGDGGDGGGGGK....',
-    '....KGGGGGGGGGGGGGGK....',
-    '....KGGGGWWGGWWGGGGK....',
-    '....KGGGGWWGGWWGGGGK....',
-    '.....KGGGGPPPPGGGGK.....',
-    '......KKKKKKKKKKKK......',
-    '....KSSSSSSSSSSSSSSK....',
-    '..KKCCLLCCCCCCCCLLCCKK..',
-    '.KCCCLLCCCCCCCCCCLLCCCK.',
-    'KCCCLLCCCCCCCCCCCCLLCCCK',
-    'KCCLLCCCCCCCCCCCCCCLLCCK',
-    '.KK.KCCK..KCCK..KCCK.KK.',
-    '...KK......KK......KK...',
+  mkSprite(scene, 'tate_jump', [
+    '......KK........KK......','.....KPKK......KKPK.....','....KPPGGKKKKKKGGPPK....',
+    '....KPGGGGDGGDGGGGPK....','....KGGGGGDGGDGGGGGK....','....KGGGGGGGGGGGGGGK....',
+    '....KGGGGWWGGWWGGGGK....','....KGGGGWWGGWWGGGGK....','.....KGGGGPPPPGGGGK.....',
+    '......KKKKKKKKKKKK......','...KKSSSSSSSSSSSSSSKK...','.KKCCCLLCCCCCCCCLLCCCKK.',
+    'KCCCCLLCCCCCCCCCCLLCCCCK','.KKKKCCK..KCCK..KCCKKKK.','....KK.....KK.....KK....',
     '........................'
-  ], palTate, 2);
+  ], pT, 2);
 
-  dibujarMatrizPixel(scene, 'tate_2', [
-    '......KK........KK......',
-    '.....KPKK......KKPK.....',
-    '....KPPGGKKKKKKGGPPK....',
-    '....KPGGGGDGGDGGGGPK....',
-    '....KGGGGGDGGDGGGGGK....',
-    '....KGGGGGGGGGGGGGGK....',
-    '....KGGGGWWGGWWGGGGK....',
-    '....KGGGGWWGGWWGGGGK....',
-    '.....KGGGGPPPPGGGGK.....',
-    '......KKKKKKKKKKKK......',
-    '.....KSSSSSSSSSSSSK.....',
-    '....KCCLLCCCCCCLLCCK....',
-    '...KCCLLCCCCCCCCLLCCK...',
-    '..KCCLLCCCCCCCCCCLLCCK..',
-    '..KCCLLCCCCCCCCCCLLCCK..',
-    '...KK..KCCK..KCCK..KK...',
-    '.......KK......KK.......',
-    '........................'
-  ], palTate, 2);
+  mkSprite(scene, 'blanco', [
+    '......KK........KK......','.....KPKK......KKPK.....','....KPPWWKKKKKKWWPPK....',
+    '....KPWWWWWWWWWWWWPK....','....KWWWWYYWWYYWWWWK....','....KWWWWYYWWYYWWWWK....',
+    '.....KGGGGPPPPGGGGK.....','......KKKKOOKKKKKK......','.....KLLLLLLLLLLLLK.....',
+    '....KCCLLCCCCCCLLCCK....','...KCCLLCCCCCCCCLLCCK...','..KCCLLCCCCCCCCCCLLCCK..',
+    '...KCCCCCCCCCCCCCCCK....','....KKKKKKKKKKKKKKK.....','.........KK..KK.........'
+  ], { K: 0x1a202c, W: 0xf7fafc, G: 0xcbd5e0, P: 0xfed7e2, Y: 0xf6e05e, C: 0xbee3f8, L: 0xebf8ff, O: 0xd69e2e }, 2);
 
-  dibujarMatrizPixel(scene, 'tate_jump', [
-    '......KK........KK......',
-    '.....KPKK......KKPK.....',
-    '....KPPGGKKKKKKGGPPK....',
-    '....KPGGGGDGGDGGGGPK....',
-    '....KGGGGGDGGDGGGGGK....',
-    '....KGGGGGGGGGGGGGGK....',
-    '....KGGGGWWGGWWGGGGK....',
-    '....KGGGGWWGGWWGGGGK....',
-    '.....KGGGGPPPPGGGGK.....',
-    '......KKKKKKKKKKKK......',
-    '...KKSSSSSSSSSSSSSSKK...',
-    '.KKCCCLLCCCCCCCCLLCCCKK.',
-    'KCCCCLLCCCCCCCCCCLLCCCCK',
-    '.KKKKCCK..KCCK..KCCKKKK.',
-    '....KK.....KK.....KK....',
-    '........................',
-    '........................',
-    '........................'
-  ], palTate, 2);
+  mkSprite(scene, 'espada_miaucero', [
+    '.....KK................','....KYYK...............','...KYYYYK..............',
+    'KKKYYYYYYKSSSSSSSSSSS..','KPPYYWWYYKSSYYYYYYYYSS.','KKKYYYYYYKSSSSSSSSSSS..',
+    '...KYYYYK..............','....KYYK...............','.....KK................'
+  ], { K: 0x1a1205, Y: 0xf6e05e, W: 0xfefcbf, P: 0x553c9a, S: 0x2d3748 }, 2);
 
-  dibujarMatrizPixel(scene, 'blanco', [
-    '......KK........KK......',
-    '.....KPKK......KKPK.....',
-    '....KPPWWKKKKKKWWPPK....',
-    '....KPWWWWWWWWWWWWPK....',
-    '....KWWWWYYWWYYWWWWK....',
-    '....KWWWWYYWWYYWWWWK....',
-    '.....KGGGGPPPPGGGGK.....',
-    '......KKKKOOKKKKKK......',
-    '.....KLLLLLLLLLLLLK.....',
-    '....KCCLLCCCCCCLLCCK....',
-    '...KCCLLCCCCCCCCLLCCK...',
-    '..KCCLLCCCCCCCCCCLLCCK..',
-    '...KCCCCCCCCCCCCCCCK....',
-    '....KKKKKKKKKKKKKKK.....',
-    '.........KK..KK.........'
-  ], { 'K': 0x1a202c, 'W': 0xf7fafc, 'G': 0xcbd5e0, 'P': 0xfed7e2, 'Y': 0xf6e05e, 'C': 0xbee3f8, 'L': 0xebf8ff, 'O': 0xd69e2e }, 2);
+  mkSprite(scene, 'guardian_menor', [
+    '....KKKKKKKK....','..KKWWWWWWWWKK..','.KWWKKKKKKKKWWK.','KWWKRRRRRRRRKWWK',
+    'KWWKRRRRRRRRKWWK','.KWWKKKKKKKKWWK.','..KKWWWWWWWWKK..','....KK....KK....'
+  ], { K: 0x0b0d12, W: 0xe2e8f0, R: 0xf56565 }, 2);
 
-  dibujarMatrizPixel(scene, 'espada_miaucero', [
-    '.....KK................',
-    '....KYYK...............',
-    '...KYYYYK..............',
-    'KKKYYYYYYKSSSSSSSSSSS..',
-    'KPPYYWWYYKSSYYYYYYYYSS.',
-    'KKKYYYYYYKSSSSSSSSSSS..',
-    '...KYYYYK..............',
-    '....KYYK...............',
-    '.....KK................'
-  ], { 'K': 0x1a1205, 'Y': 0xf6e05e, 'W': 0xfefcbf, 'P': 0x553c9a, 'S': 0x2d3748 }, 2);
+  mkSprite(scene, 'jefe_zona', [
+    '......KKKK......','....KKYYYYKK....','.KKKYYYYYYYYKKK.','KYYYYWWKKWWYYYYK',
+    'KYYYYYYYYYYYYYYK','.KKYYYYYYYYYYKK.','..KOOYYYYYYOOK..','..KOOYYYYYYOOK..',
+    '...KK..KK..KK...'
+  ], { K: 0x0b0d12, Y: 0xf6e05e, W: 0xffffff, O: 0xd69e2e }, 3);
 
-  const palSerafin = { 'K': 0x090b10, 'Y': 0xf6e05e, 'O': 0xd69e2e, 'W': 0xffffff, 'B': 0x63b3ed, 'C': 0xbee3f8, 'A': 0x2b6cb0 };
-  dibujarMatrizPixel(scene, 'serafin_0', [
-    '..........KKKK..........',
-    '........KKYYYYKK........',
-    '.KKKK..KYYYYYYYYK..KKKK.',
-    'KYYYYKKYYWWBBWWYYKKYYYYK',
-    'KYYYYYYYYWWWWWWYYYYYYYYK',
-    '.KYYYYYYOOOOOOOOYYYYYYK.',
-    '..KKKYYYYYBBBBYYYYYKKK..',
-    '.KOOOKYYYYYYYYYYYYKBBBK.',
-    '.KOOOKYYAAAAAAAAYYKBBBK.',
-    '.KOOOKYYAAAAAAAAYYKCCCK.',
-    '..KKK...KYY..YYK...KCK..',
-    '........KKK..KKK....K...'
-  ], palSerafin, 4);
+  const pS = { K: 0x090b10, Y: 0xf6e05e, O: 0xd69e2e, W: 0xffffff, B: 0x63b3ed, C: 0xbee3f8, A: 0x2b6cb0 };
+  mkSprite(scene, 'serafin_0', [
+    '..........KKKK..........','........KKYYYYKK........','.KKKK..KYYYYYYYYK..KKKK.',
+    'KYYYYKKYYWWBBWWYYKKYYYYK','KYYYYYYYYWWWWWWYYYYYYYYK','.KYYYYYYOOOOOOOOYYYYYYK.',
+    '..KKKYYYYYBBBBYYYYYKKK..','.KOOOKYYYYYYYYYYYYKBBBK.','.KOOOKYYAAAAAAAAYYKBBBK.',
+    '.KOOOKYYAAAAAAAAYYKCCCK.','..KKK...KYY..YYK...KCK..','........KKK..KKK....K...'
+  ], pS, 4);
 
-  dibujarMatrizPixel(scene, 'serafin_1', [
-    '........................',
-    '..........KKKK..........',
-    '........KKYYYYKK........',
-    'KKKK...KYYYYYYYYK...KKKK',
-    'KYYYYKKYYWWBBWWYYKKYYYYK',
-    '.KYYYYYYYWWWWWWYYYYYYYK.',
-    '..KYYYYYOOOOOOOOYYYYYK..',
-    '...KKYYYYYBBBBYYYYYKK...',
-    '.KOOOKYYYYYYYYYYYYKCCCK.',
-    '.KOOOKYYAAAAAAAAYYKBBBK.',
-    '..KKK..KYY....YYK..KCK..',
-    '.......KKK....KKK...K...'
-  ], palSerafin, 4);
+  mkSprite(scene, 'serafin_1', [
+    '........................','..........KKKK..........','........KKYYYYKK........',
+    'KKKK...KYYYYYYYYK...KKKK','KYYYYKKYYWWBBWWYYKKYYYYK','.KYYYYYYYWWWWWWYYYYYYYK.',
+    '..KYYYYYOOOOOOOOYYYYYK..','...KKYYYYYBBBBYYYYYKK...','.KOOOKYYYYYYYYYYYYKCCCK.',
+    '.KOOOKYYAAAAAAAAYYKBBBK.','..KKK..KYY....YYK..KCK..','.......KKK....KKK...K...'
+  ], pS, 4);
 
   const g = scene.make.graphics({ add: false });
+  g.fillStyle(0x1a202c); g.fillRect(0, 0, 160, 24);
+  g.fillStyle(0xffffff); g.fillRect(0, 0, 160, 4);
+  g.generateTexture('bloqueSuelo', 160, 24); g.clear();
 
-  g.fillStyle(0x141926); g.fillRect(0, 0, 960, 64);
-  g.fillStyle(0xd69e2e); g.fillRect(0, 0, 960, 6);
-  g.lineStyle(2, 0xf6e05e); g.strokeRect(1, 1, 958, 62);
-  g.generateTexture('sueloArena', 960, 64); g.clear();
+  g.fillStyle(0xfefcbf, 0.9); g.fillEllipse(34, 22, 68, 42);
+  g.fillStyle(0x63b3ed, 0.55); g.fillEllipse(28, 22, 52, 32);
+  g.generateTexture('arcoCorte', 68, 44); g.clear();
 
-  g.fillStyle(0x1b2234); g.fillRect(0, 0, 156, 18);
-  g.fillStyle(0xf6e05e); g.fillRect(0, 0, 156, 4);
-  g.lineStyle(1, 0x90cdf4); g.strokeRect(0, 0, 156, 18);
-  g.generateTexture('platArena', 156, 18); g.clear();
-
-  g.fillStyle(0xfefcbf, 0.92); g.fillEllipse(36, 24, 72, 46);
-  g.fillStyle(0x63b3ed, 0.55); g.fillEllipse(30, 24, 54, 34);
-  g.generateTexture('arcoCorte', 72, 48); g.clear();
-
-  g.fillStyle(0x3182ce); g.fillCircle(10, 10, 10);
-  g.fillStyle(0xbee3f8); g.fillCircle(10, 10, 6);
-  g.fillStyle(0xffffff); g.fillCircle(10, 10, 3);
-  g.generateTexture('orbeAzul', 20, 20); g.clear();
+  g.fillStyle(0x3182ce); g.fillCircle(9, 9, 9);
+  g.fillStyle(0xffffff); g.fillCircle(9, 9, 4);
+  g.generateTexture('orbeAzul', 18, 18); g.clear();
 
   g.fillStyle(0x63b3ed); g.fillRect(4, 0, 8, 36);
   g.fillStyle(0xffffff); g.fillRect(6, 4, 4, 28);
@@ -338,42 +236,70 @@ function generarRecursos(scene) {
   g.fillStyle(0xfefcbf, 0.95); g.fillRect(12, 0, 20, 460);
   g.generateTexture('pilarDivino', 44, 460); g.clear();
 
-  g.fillStyle(0x63b3ed, 0.92); g.fillRect(0, 3, 104, 22);
-  g.fillStyle(0xffffff); g.fillRect(4, 8, 96, 12);
-  g.generateTexture('rayoTate', 104, 28); g.clear();
+  g.fillStyle(0x63b3ed, 0.9); g.fillRect(0, 3, 96, 20);
+  g.fillStyle(0xffffff); g.fillRect(4, 8, 88, 10);
+  g.generateTexture('rayoTate', 96, 26); g.clear();
 
   g.fillStyle(0xffffff); g.fillRect(0, 0, 6, 6);
   g.generateTexture('chispa', 6, 6); g.clear();
 
+  g.fillStyle(0x63b3ed, 0.35); g.fillEllipse(28, 42, 56, 84);
+  g.lineStyle(3, 0xf6e05e); g.strokeEllipse(28, 42, 56, 84);
+  g.generateTexture('portalZona', 56, 84); g.clear();
   g.destroy();
 
   if (!scene.anims.exists('tate_caminar')) {
-    scene.anims.create({
-      key: 'tate_caminar',
-      frames: [{ key: 'tate_1' }, { key: 'tate_0' }, { key: 'tate_2' }, { key: 'tate_0' }],
-      frameRate: 12,
-      repeat: -1
-    });
-    scene.anims.create({
-      key: 'serafin_anim',
-      frames: [{ key: 'serafin_0' }, { key: 'serafin_1' }],
-      frameRate: 4,
-      repeat: -1
-    });
+    scene.anims.create({ key: 'tate_caminar', frames: [{ key: 'tate_1' }, { key: 'tate_0' }], frameRate: 10, repeat: -1 });
+    scene.anims.create({ key: 'serafin_anim', frames: [{ key: 'serafin_0' }, { key: 'serafin_1' }], frameRate: 4, repeat: -1 });
   }
 }
 
 // ==========================================
-// 4. ESCENA DE INICIO
+// 4. CONFIGURACIÓN DE LAS 5 ZONAS
+// ==========================================
+const ZONAS = {
+  michilandia: {
+    nombre: 'MICHILANDIA (ALDEA DEL SANTUARIO)',
+    bg: '#0b1320', tint: 0x48bb78, aldea: true, sig: 'abismo', ant: null
+  },
+  abismo: {
+    nombre: 'EL ABISMO DEL MIAU (SELLO 1/4)',
+    bg: '#070614', tint: 0x805ad5, jefe: 'GUARDIÁN DEL ABISMO', color: 0xb794f4, hp: 420, idx: 0, sig: 'michiferno', ant: 'michilandia'
+  },
+  michiferno: {
+    nombre: 'MICHIFERNO (SELLO 2/4)',
+    bg: '#1a0707', tint: 0xf56565, jefe: 'GUARDIÁN DE LAS CENIZAS', color: 0xf56565, hp: 520, idx: 1, sig: 'escalera', ant: 'abismo'
+  },
+  escalera: {
+    nombre: 'ESCALERA AL CIELO (SELLO 3/4)',
+    bg: '#091526', tint: 0x63b3ed, jefe: 'GUARDIÁN DE LAS NUBES', color: 0x63b3ed, hp: 620, idx: 2, sig: 'cielo', ant: 'michiferno'
+  },
+  cielo: {
+    nombre: 'CIELO — CUMBRE DEL JUICIO (SELLO 4/4)',
+    bg: '#141208', tint: 0xf6e05e, jefe: 'GUARDIÁN CELESTIAL', color: 0xf6e05e, hp: 720, idx: 3, sig: null, ant: 'escalera'
+  }
+};
+
+function crearEstadoInicial() {
+  return {
+    vida: 6,
+    vidaMax: 6,
+    alma: 33,
+    monedas: 30,
+    nivelEspada: 1,
+    sellos: [false, false, false, false],
+    mapas: { michilandia: true, abismo: false, michiferno: false, escalera: false, cielo: false },
+    guardianesMuertos: 0,
+    modoDios: false
+  };
+}
+
+// ==========================================
+// 5. ESCENA DE TÍTULO
 // ==========================================
 class EscenaInicio extends Phaser.Scene {
-  constructor() {
-    super('EscenaInicio');
-  }
-
-  preload() {
-    generarRecursos(this);
-  }
+  constructor() { super('EscenaInicio'); }
+  preload() { generarRecursos(this); }
 
   create() {
     this.cameras.main.setBackgroundColor('#04060b');
@@ -381,888 +307,1067 @@ class EscenaInicio extends Phaser.Scene {
     g.lineStyle(3, 0xf6e05e);
     g.strokeRect(26, 22, 908, 496);
 
-    const tateDemo = this.add.sprite(425, 145, 'tate_0').setScale(2.3);
-    tateDemo.play('tate_caminar');
-    const serafinDemo = this.add.sprite(550, 135, 'serafin_0').setScale(1.45);
-    serafinDemo.play('serafin_anim');
+    const t = this.add.sprite(420, 145, 'tate_0').setScale(2.3);
+    t.play('tate_caminar');
+    this.add.image(545, 138, 'serafin_0').setScale(1.4);
 
-    this.add.text(480, 228, 'TATE: JUICIO DIVINO', {
+    this.add.text(480, 226, 'TATE: JUICIO DIVINO', {
       fontSize: '44px', fontStyle: 'bold', fill: '#f7fafc', stroke: '#000', strokeThickness: 6
     }).setOrigin(0.5);
 
-    this.add.text(480, 274, 'EDICIÓN SUPREMA — Cumbre del Santuario Celestial (4 Fases)', {
+    this.add.text(480, 272, '5 Zonas • 40 Guardianes • 4 Sellos Divinos • Serafín de la Llama Azul', {
       fontSize: '15px', fill: '#f6e05e'
     }).setOrigin(0.5);
 
-    const mejorTiempo = localStorage.getItem(BEST_TIME_KEY);
-    if (mejorTiempo) {
-      this.add.text(480, 300, `🏆 RÉCORD PERSONAL DEL SANTUARIO: ${mejorTiempo} segundos`, {
+    const best = localStorage.getItem(BEST_TIME_KEY);
+    if (best) {
+      this.add.text(480, 298, `🏆 MEJOR TIEMPO CONTRA EL SERAFÍN: ${best} s`, {
         fontSize: '12px', fontStyle: 'bold', fill: '#68d391'
       }).setOrigin(0.5);
     }
 
-    this.add.text(480, 352, [
-      'Mover: [← / →] o [A / D]   •   Saltar (altura variable + Coyote Time): [↑ / W / Espacio]',
-      'Espada de Miaucero (Lados / Arriba / ↓ Pogo en el aire): [Z] o [J]   •   Dash Sombrío: [X] o [Shift]',
-      'Curar 1 ♥ (mantener 1.0 s con 33% Alma): [Q] o [H]   •   Rayo Astral (33% Alma): [C] o [K]   •   Táctil: [T]'
+    this.add.text(480, 348, [
+      'Mover: [←/→/A/D]  •  Saltar: [↑/W/Espacio]  •  Espada (+Pogo ↓ en aire): [Z/J]  •  Dash: [X/Shift]',
+      'Curar 1♥ (mantener 1s con 33% Alma): [Q/H]  •  Rayo Astral: [C/K]  •  Comprar Mapa [E] / Forjar [R]  •  Táctil [T]'
     ].join('\n'), {
-      fontSize: '12px', fill: '#cbd5e0', align: 'center', lineSpacing: 7
+      fontSize: '11.5px', fill: '#cbd5e0', align: 'center', lineSpacing: 7
     }).setOrigin(0.5);
 
-    if (esCreadorAutorizado()) {
-      this.add.text(480, 408, '🛠️ SESIÓN PRIVADA DEL CREADOR ACTIVA ([P] Modo Dios | [O] Siguiente Fase | [I] Victoria)', {
+    if (esCreador()) {
+      this.add.text(480, 398, '🛠️ MODO CREADOR ACTIVO ([P] Modo Dios + Oro | [O] 4 Sellos + Espada Max | [I] Ir al Serafín)', {
         fontSize: '11px', fontStyle: 'bold', fill: '#68d391'
       }).setOrigin(0.5);
     }
 
-    const btn = this.add.rectangle(480, 454, 320, 48, 0x1a202c)
+    const btn = this.add.rectangle(480, 448, 320, 48, 0x1a202c)
       .setInteractive({ useHandCursor: true })
       .setStrokeStyle(2, 0xf6e05e);
 
-    const txtBtn = this.add.text(480, 454, 'DESAFIAR AL SERAFÍN', {
+    this.add.text(480, 448, 'COMENZAR AVENTURA', {
       fontSize: '16px', fontStyle: 'bold', fill: '#f6e05e'
     }).setOrigin(0.5);
 
-    btn.on('pointerover', () => { btn.setFillStyle(0x2d3748); txtBtn.setScale(1.04); });
-    btn.on('pointerout', () => { btn.setFillStyle(0x1a202c); txtBtn.setScale(1); });
-
     btn.on('pointerdown', () => {
       AudioRetro.iniciar();
-      AudioRetro.cambioFase();
-      this.cameras.main.fadeOut(420, 0, 0, 0);
-      this.cameras.main.once('camerafadeoutcomplete', () => {
-        this.scene.start('ArenaJefeScene');
-      });
+      this.scene.start('MundoScene', { zona: 'michilandia', estado: crearEstadoInicial() });
     });
   }
 }
 
 // ==========================================
-// 5. ESCENA DE COMBATE: SERAFÍN DE LA LLAMA AZUL (EDICIÓN SUPREMA)
+// 6. ESCENA DEL MUNDO (5 ZONAS + 40 GUARDIANES + 4 JEFES + TIENDAS)
 // ==========================================
-class ArenaJefeScene extends Phaser.Scene {
-  constructor() {
-    super('ArenaJefeScene');
-  }
+class MundoScene extends Phaser.Scene {
+  constructor() { super('MundoScene'); }
+  preload() { generarRecursos(this); }
 
-  preload() {
-    generarRecursos(this);
+  init(data) {
+    this.zonaKey = data.zona || 'michilandia';
+    this.estado = data.estado || crearEstadoInicial();
+    this.spawnDer = data.spawnDer || false;
   }
 
   create() {
-    this.cameras.main.setBackgroundColor('#060913');
-    this.cameras.main.fadeIn(420, 0, 0, 0);
-    this.physics.world.timeScale = 1;
-    this.tweens.timeScale = 1;
+    const cfg = ZONAS[this.zonaKey];
+    this.cameras.main.setBackgroundColor(cfg.bg);
+    AudioRetro.enJefeFinal = false;
 
-    this.SUELO_Y = 476;
+    this.MUNDO_W = 2400;
+    this.MUNDO_H = 540;
+    this.physics.world.setBounds(0, 0, this.MUNDO_W, this.MUNDO_H);
+    this.cameras.main.setBounds(0, 0, this.MUNDO_W, this.MUNDO_H);
 
-    // Estado de Tate
-    this.vida = 6;
-    this.vidaMax = 6;
-    this.alma = 33;
-    this.almaMax = 100;
-    this.mirandoDerecha = true;
-    this.combo = 0;
-    this.maxCombo = 0;
+    // Columnas de fondo
+    const bg = this.add.graphics();
+    bg.fillStyle(0xffffff, 0.03);
+    for (let x = 140; x < this.MUNDO_W; x += 280) bg.fillRect(x, 60, 44, 420);
 
-    // Mecánicas de precisión Hollow Knight
+    // Suelo y plataformas
+    this.plataformas = this.physics.add.staticGroup();
+    for (let x = 80; x <= this.MUNDO_W; x += 160) {
+      this.plataformas.create(x, 520, 'bloqueSuelo').setTint(cfg.tint);
+    }
+    const alturas = [395, 310, 395, 290, 385, 300, 395, 310, 385, 320, 395];
+    for (let i = 0; i < alturas.length; i++) {
+      this.plataformas.create(280 + i * 185, alturas[i], 'bloqueSuelo')
+        .setScale(0.85, 0.75).refreshBody().setTint(cfg.tint);
+    }
+
+    // Jugador: Tate
+    this.tate = this.physics.add.sprite(this.spawnDer ? this.MUNDO_W - 140 : 120, 450, 'tate_0');
+    this.tate.setCollideWorldBounds(true);
+    this.tate.body.setSize(24, 32);
+    this.tate.setDepth(10);
+    this.cameras.main.startFollow(this.tate, true, 0.12, 0.12);
+
+    this.mirandoDer = !this.spawnDer;
     this.puedeAtacar = true;
     this.enDash = false;
     this.puedeDash = true;
     this.invulnerable = false;
-    this.modoDiosCreador = false;
     this.tiempoCurando = 0;
-    this.coyoteTimer = 0;
-    this.jumpBufferTimer = 0;
-    this.combateTerminado = false;
-    this.tiempoInicio = this.time.now;
+    this.coyote = 0;
+    this.jumpBuf = 0;
+    this.tactil = { izq: false, der: false, arr: false, abj: false, curar: false };
+    this.tactilActivo = !this.sys.game.device.os.desktop;
 
-    // Estado de controles táctiles virtuales
-    this.touchState = { izq: false, der: false, arriba: false, abajo: false, curar: false };
-    this.controlesTactilesActivos = !this.sys.game.device.os.desktop;
-
-    this.dibujarFondoSantuario();
-
-    // Plataformas físicas
-    this.plataformas = this.physics.add.staticGroup();
-    this.plataformas.create(480, 508, 'sueloArena');
-    this.plataformas.create(220, 355, 'platArena');
-    this.plataformas.create(740, 355, 'platArena');
-    this.plataformas.create(480, 260, 'platArena');
-
-    // Crear a Tate
-    this.tate = this.physics.add.sprite(220, 440, 'tate_0');
-    this.tate.setCollideWorldBounds(true);
-    this.tate.body.setSize(24, 32);
-    this.tate.setDepth(8);
-
-    this.espadaVisual = this.add.sprite(this.tate.x, this.tate.y, 'espada_miaucero').setDepth(9).setVisible(false);
-    this.arcoVisual = this.add.sprite(this.tate.x, this.tate.y, 'arcoCorte').setDepth(9).setVisible(false);
-
-    // Crear al Serafín de la Llama Azul (1,800 HP -> 4 Fases)
-    this.jefe = this.physics.add.sprite(740, 415, 'serafin_0');
-    this.jefe.play('serafin_anim');
-    this.jefe.setCollideWorldBounds(true);
-    this.jefe.body.setSize(68, 84);
-    this.jefe.setDepth(7);
-    this.jefe.vida = 1800;
-    this.jefe.vidaMax = 1800;
-    this.jefe.fase = 1;
-    this.jefe.enTelegrafo = false;
-    this.jefe.esperandoAterrizaje = false;
-    AudioRetro.faseActual = 1;
-
-    this.auraJefe = this.add.circle(this.jefe.x, this.jefe.y, 70, 0xf6e05e, 0).setDepth(6);
-
-    this.proyectilesJefe = this.physics.add.group({ allowGravity: false });
-    this.ondasJefe = this.physics.add.group({ allowGravity: false });
-    this.pilaresJefe = this.physics.add.group({ allowGravity: false });
-    this.hechizosTate = this.physics.add.group({ allowGravity: false });
+    this.espadaVis = this.add.sprite(this.tate.x, this.tate.y, 'espada_miaucero').setDepth(11).setVisible(false);
+    this.arcoVis = this.add.sprite(this.tate.x, this.tate.y, 'arcoCorte').setDepth(11).setVisible(false);
 
     this.physics.add.collider(this.tate, this.plataformas);
-    this.physics.add.collider(this.jefe, this.plataformas, () => {
-      if (this.jefe.esperandoAterrizaje && this.jefe.body.touching.down) {
-        this.jefe.esperandoAterrizaje = false;
-        this.liberarOndasDeChoque();
-      }
-    });
 
-    this.physics.add.overlap(this.tate, this.jefe, () => {
-      if (!this.combateTerminado) this.recibirDanoTate(1, this.jefe.x);
-    });
+    this.enemigos = this.physics.add.group();
+    this.proyEne = this.physics.add.group({ allowGravity: false });
+    this.rayosTate = this.physics.add.group({ allowGravity: false });
+    this.physics.add.collider(this.enemigos, this.plataformas);
 
-    this.physics.add.overlap(this.tate, this.proyectilesJefe, (t, p) => {
-      if (this.enDash || this.invulnerable || this.modoDiosCreador || this.combateTerminado) return;
+    if (cfg.aldea) {
+      this.crearAldea();
+    } else {
+      this.poblarZona(cfg);
+    }
+
+    this.crearPortales(cfg);
+
+    // Colisiones de combate
+    this.physics.add.overlap(this.tate, this.enemigos, (t, e) => {
+      if (e.active) this.recibirDano(1, e.x);
+    });
+    this.physics.add.overlap(this.tate, this.proyEne, (t, p) => {
+      if (this.enDash || this.invulnerable || this.estado.modoDios) return;
       p.destroy();
-      this.recibirDanoTate(1, p.x);
+      this.recibirDano(1, p.x);
     });
-
-    this.physics.add.overlap(this.tate, this.ondasJefe, (t, o) => {
-      if (this.enDash || this.invulnerable || this.modoDiosCreador || this.combateTerminado) return;
-      o.destroy();
-      this.recibirDanoTate(1, o.x);
-    });
-
-    this.physics.add.overlap(this.tate, this.pilaresJefe, (t, pilar) => {
-      if (this.enDash || this.invulnerable || this.modoDiosCreador || this.combateTerminado) return;
-      this.recibirDanoTate(1, pilar.x);
-    });
-
-    this.physics.add.overlap(this.hechizosTate, this.jefe, (h, j) => {
-      if (!h.golpeo) {
-        h.golpeo = true;
-        this.aplicarHitstop(45);
-        this.incrementarCombo();
-        this.danarJefe(180, h.x, h.y, true);
-        this.crearChispas(j.x, j.y, 0x63b3ed, 18);
+    this.physics.add.overlap(this.rayosTate, this.enemigos, (r, e) => {
+      if (!r.hits.has(e)) {
+        r.hits.add(e);
+        this.danarEnemigo(e, 110 + this.estado.nivelEspada * 20, r.x);
       }
     });
 
     this.cursors = this.input.keyboard.createCursorKeys();
     this.keys = this.input.keyboard.addKeys({
-      W: Phaser.Input.Keyboard.KeyCodes.W,
-      A: Phaser.Input.Keyboard.KeyCodes.A,
-      S: Phaser.Input.Keyboard.KeyCodes.S,
-      D: Phaser.Input.Keyboard.KeyCodes.D,
-      SPACE: Phaser.Input.Keyboard.KeyCodes.SPACE,
-      Z: Phaser.Input.Keyboard.KeyCodes.Z,
-      J: Phaser.Input.Keyboard.KeyCodes.J,
-      X: Phaser.Input.Keyboard.KeyCodes.X,
-      SHIFT: Phaser.Input.Keyboard.KeyCodes.SHIFT,
-      C: Phaser.Input.Keyboard.KeyCodes.C,
-      K: Phaser.Input.Keyboard.KeyCodes.K,
-      Q: Phaser.Input.Keyboard.KeyCodes.Q,
-      H: Phaser.Input.Keyboard.KeyCodes.H,
-      M: Phaser.Input.Keyboard.KeyCodes.M,
-      T: Phaser.Input.Keyboard.KeyCodes.T,
-      P: Phaser.Input.Keyboard.KeyCodes.P,
-      O: Phaser.Input.Keyboard.KeyCodes.O,
-      I: Phaser.Input.Keyboard.KeyCodes.I
+      W: 'W', A: 'A', S: 'S', D: 'D', SPACE: 'SPACE',
+      Z: 'Z', J: 'J', X: 'X', SHIFT: 'SHIFT',
+      C: 'C', K: 'K', Q: 'Q', H: 'H',
+      E: 'E', R: 'R', M: 'M', T: 'T', P: 'P', O: 'O', I: 'I'
     });
 
-    this.crearHUD();
-    this.crearControlesTactiles();
-
-    this.anilloCuracion = this.add.circle(this.tate.x, this.tate.y, 26, 0xffffff, 0)
-      .setStrokeStyle(3, 0x63b3ed)
-      .setDepth(12)
-      .setVisible(false);
-
-    // Partículas ambientales flotantes en el santuario
-    this.time.addEvent({
-      delay: 320,
-      loop: true,
-      callback: () => {
-        if (this.combateTerminado) return;
-        const px = Phaser.Math.Between(40, 920);
-        const colorPart = this.jefe.fase >= 4 ? 0xb794f4 : (this.jefe.fase === 3 ? 0xf56565 : 0xf6e05e);
-        const p = this.add.image(px, 470, 'chispa')
-          .setTint(colorPart)
-          .setAlpha(0.35)
-          .setDepth(2);
-        this.tweens.add({
-          targets: p,
-          y: Phaser.Math.Between(80, 220),
-          alpha: 0,
-          duration: 3200,
-          onComplete: () => p.destroy()
-        });
-      }
-    });
-
-    this.time.delayedCall(1000, () => this.cicloIAJefe());
+    this.crearHUD(cfg);
+    this.crearTactil();
   }
 
-  dibujarFondoSantuario() {
-    const g = this.add.graphics();
-    g.fillStyle(0x0d1322, 0.92);
-    for (let x = 110; x <= 850; x += 245) {
-      g.fillRect(x - 24, 40, 48, 440);
-      g.lineStyle(1, 0x2d3748);
-      g.strokeRect(x - 24, 40, 48, 440);
+  crearAldea() {
+    this.add.sprite(520, 484, 'blanco').setTint(0x90cdf4);
+    this.add.text(520, 430, '🗺️ CARTÓGRAFO\n[E] Comprar Mapa (30 🪙)', {
+      fontSize: '12px', fill: '#90cdf4', align: 'center', stroke: '#000', strokeThickness: 3
+    }).setOrigin(0.5);
+
+    this.add.sprite(920, 484, 'tate_0').setTint(0xf6e05e);
+    this.txtHerrero = this.add.text(920, 430, '', {
+      fontSize: '12px', fill: '#f6e05e', align: 'center', stroke: '#000', strokeThickness: 3
+    }).setOrigin(0.5);
+    this.actualizarHerrero();
+
+    this.add.rectangle(1320, 498, 95, 20, 0x63b3ed, 0.5).setStrokeStyle(2, 0xffffff);
+    this.add.text(1320, 448, '✨ FUENTE DEL SANTUARIO\n(Restaura Vida y Alma)', {
+      fontSize: '11px', fill: '#bee3f8', align: 'center'
+    }).setOrigin(0.5);
+  }
+
+  actualizarHerrero() {
+    if (!this.txtHerrero) return;
+    const c = this.estado.nivelEspada * 30;
+    this.txtHerrero.setText(
+      this.estado.nivelEspada >= 10
+        ? '⚔️ ESPADA DE MIAUCERO AL MÁXIMO (NV.10)'
+        : `⚔️ FORJA CELESTIAL (Nv.${this.estado.nivelEspada}/10)\n[R] Forjar Espada (${c} 🪙)`
+    );
+  }
+
+  poblarZona(cfg) {
+    // 10 Guardianes menores por zona (40 en total)
+    for (let i = 0; i < 10; i++) {
+      const ene = this.enemigos.create(350 + i * 165, 450, 'guardian_menor');
+      ene.setCollideWorldBounds(true).setTint(cfg.color);
+      ene.esJefe = false;
+      ene.hp = 70 + cfg.idx * 25;
+      ene.hpMax = ene.hp;
+      ene.dir = i % 2 === 0 ? 1 : -1;
+      ene.iaTimer = Phaser.Math.Between(0, 1200);
     }
-    g.lineStyle(2, 0xd69e2e, 0.35);
-    g.strokeCircle(480, 220, 135);
-    g.strokeCircle(480, 220, 96);
-    g.lineStyle(1, 0x63b3ed, 0.22);
-    g.strokeCircle(480, 220, 175);
+
+    // Jefe Guardián de la Zona
+    if (!this.estado.sellos[cfg.idx]) {
+      const jefe = this.enemigos.create(2050, 430, 'jefe_zona');
+      jefe.setCollideWorldBounds(true).setTint(cfg.color).setScale(1.35);
+      jefe.esJefe = true;
+      jefe.nombre = cfg.jefe;
+      jefe.idx = cfg.idx;
+      jefe.hp = cfg.hp;
+      jefe.hpMax = cfg.hp;
+      jefe.dir = -1;
+      jefe.atkTimer = 0;
+      this.jefeZona = jefe;
+    }
   }
 
-  crearHUD() {
-    this.add.image(34, 34, 'tate_0').setScale(0.85).setDepth(20);
-    this.txtCorazones = this.add.text(66, 12, '', {
-      fontSize: '18px', fontStyle: 'bold', fill: '#f7fafc'
-    }).setDepth(20);
+  crearPortales(cfg) {
+    if (cfg.ant) {
+      const pIzq = this.physics.add.staticSprite(45, 460, 'portalZona');
+      this.add.text(45, 398, `← ${ZONAS[cfg.ant].nombre.split(' ')[0]}`, {
+        fontSize: '11px', fill: '#f6e05e', stroke: '#000', strokeThickness: 3
+      }).setOrigin(0.5);
+      this.physics.add.overlap(this.tate, pIzq, () => {
+        this.scene.start('MundoScene', { zona: cfg.ant, estado: this.estado, spawnDer: true });
+      });
+    }
 
-    this.add.text(66, 36, 'ALMA', { fontSize: '11px', fontStyle: 'bold', fill: '#90cdf4' }).setDepth(20);
-    this.add.rectangle(185, 42, 164, 12, 0x1a202c).setStrokeStyle(1, 0x4a5568).setDepth(20);
-    this.barraAlma = this.add.rectangle(105, 42, 53, 8, 0x63b3ed).setOrigin(0, 0.5).setDepth(21);
-    this.add.rectangle(158, 42, 2, 12, 0xf6e05e).setDepth(22);
-    this.add.rectangle(212, 42, 2, 12, 0xf6e05e).setDepth(22);
+    if (cfg.sig) {
+      const pDer = this.physics.add.staticSprite(this.MUNDO_W - 45, 460, 'portalZona');
+      this.add.text(this.MUNDO_W - 45, 398, `${ZONAS[cfg.sig].nombre.split(' ')[0]} →`, {
+        fontSize: '11px', fill: '#f6e05e', stroke: '#000', strokeThickness: 3
+      }).setOrigin(0.5);
+      this.physics.add.overlap(this.tate, pDer, () => {
+        this.scene.start('MundoScene', { zona: cfg.sig, estado: this.estado, spawnDer: false });
+      });
+    } else if (this.zonaKey === 'cielo') {
+      // Portal Final hacia el Serafín de la Llama Azul
+      const pFinal = this.physics.add.staticSprite(this.MUNDO_W - 65, 455, 'portalZona').setScale(1.25).setTint(0xf6e05e);
+      this.add.text(this.MUNDO_W - 65, 382, '👑 CUMBRE DEL SERAFÍN\n(Requiere 4 Sellos)', {
+        fontSize: '11px', fontStyle: 'bold', fill: '#f6e05e', align: 'center', stroke: '#000', strokeThickness: 3
+      }).setOrigin(0.5);
+      this.physics.add.overlap(this.tate, pFinal, () => {
+        const sellosOk = this.estado.sellos.every(Boolean);
+        if (sellosOk || this.estado.modoDios) {
+          this.scene.start('ArenaJefeScene', { estado: this.estado });
+        } else {
+          this.avisar('🔒 NECESITAS LOS 4 SELLOS DE LOS GUARDIANES PARA DESAFIAR AL SERAFÍN', '#f56565');
+        }
+      });
+    }
+  }
 
-    this.txtCombo = this.add.text(66, 56, '', {
-      fontSize: '12px', fontStyle: 'bold', fill: '#f6e05e'
-    }).setDepth(20);
+  crearHUD(cfg) {
+    const fix = (obj) => obj.setScrollFactor(0).setDepth(30);
 
-    this.add.text(480, 486, 'SERAFÍN DE LA LLAMA AZUL — MODO PESADILLA', {
-      fontSize: '12px', fontStyle: 'bold', fill: '#f6e05e', stroke: '#000', strokeThickness: 3
-    }).setOrigin(0.5).setDepth(20);
-    this.add.rectangle(480, 506, 624, 14, 0x11151f).setStrokeStyle(2, 0xf6e05e).setDepth(20);
-    this.barraJefe = this.add.rectangle(170, 506, 620, 10, 0xf6e05e).setOrigin(0, 0.5).setDepth(21);
-    this.txtFaseJefe = this.add.text(792, 486, 'FASE 1/4', {
-      fontSize: '11px', fontStyle: 'bold', fill: '#63b3ed'
-    }).setOrigin(1, 0.5).setDepth(20);
+    fix(this.add.image(30, 30, 'tate_0').setScale(0.8));
+    this.txtHp = fix(this.add.text(58, 10, '', { fontSize: '16px', fontStyle: 'bold', fill: '#f7fafc' }));
+    fix(this.add.text(58, 32, 'ALMA', { fontSize: '10px', fontStyle: 'bold', fill: '#90cdf4' }));
+    fix(this.add.rectangle(165, 37, 144, 10, 0x1a202c).setStrokeStyle(1, 0x4a5568));
+    this.barAlma = fix(this.add.rectangle(95, 37, 46, 6, 0x63b3ed).setOrigin(0, 0.5));
 
-    // Guía visible de controles en pantalla
-    this.add.rectangle(765, 36, 365, 54, 0x090d16, 0.88).setStrokeStyle(1, 0x2d3748).setDepth(20);
-    this.add.text(765, 36, [
-      'CONTROLES: [←/→/A/D] Mover  |  [↑/W/Espacio] Saltar (Variable)',
-      '[Z/J] Espada (↑ Arriba / ↓ Pogo Aire)  |  [X/Shift] Dash Invulnerable',
-      '[Mantener Q/H 1s] Curar 1♥ (33% Alma)  |  [C/K] Rayo  |  [T] Táctil'
-    ].join('\n'), {
-      fontSize: '10px', fill: '#e2e8f0', align: 'center', lineSpacing: 3
-    }).setOrigin(0.5).setDepth(21);
+    this.txtStats = fix(this.add.text(58, 50, '', { fontSize: '11px', fill: '#f6e05e' }));
 
-    this.bannerAviso = this.add.text(480, 120, '', {
-      fontSize: '17px', fontStyle: 'bold', fill: '#f6e05e', stroke: '#000', strokeThickness: 4
-    }).setOrigin(0.5).setDepth(25).setAlpha(0);
+    // Nombre de zona y minimapa (si compró el mapa)
+    fix(this.add.text(480, 14, cfg.nombre, {
+      fontSize: '13px', fontStyle: 'bold', fill: '#f6e05e', stroke: '#000', strokeThickness: 3
+    }).setOrigin(0.5));
+
+    if (this.estado.mapas[this.zonaKey]) {
+      fix(this.add.rectangle(480, 34, 220, 10, 0x090d16, 0.85).setStrokeStyle(1, 0x63b3ed));
+      this.puntoMapa = fix(this.add.circle(375, 34, 4, 0xf6e05e));
+    } else {
+      fix(this.add.text(480, 34, '🗺️ Mapa no comprado (Cartógrafo en Michilandia)', {
+        fontSize: '10px', fill: '#a0aec0'
+      }).setOrigin(0.5));
+    }
+
+    // Guía de controles visible
+    fix(this.add.rectangle(775, 34, 345, 50, 0x090d16, 0.85).setStrokeStyle(1, 0x2d3748));
+    fix(this.add.text(775, 34, [
+      '[←/→/A/D] Mover • [↑/W/Espacio] Saltar • [Z/J] Espada (+Pogo ↓)',
+      '[X/Shift] Dash • [Q/H 1s] Curar • [C/K] Rayo • [E] Mapa • [R] Forjar'
+    ].join('\n'), { fontSize: '9.5px', fill: '#e2e8f0', align: 'center', lineSpacing: 4 }).setOrigin(0.5));
+
+    this.banner = fix(this.add.text(480, 110, '', {
+      fontSize: '15px', fontStyle: 'bold', fill: '#f6e05e', stroke: '#000', strokeThickness: 4
+    }).setOrigin(0.5).setAlpha(0));
 
     this.actualizarHUD();
   }
 
-  crearControlesTactiles() {
-    this.grupoTactil = this.add.container(0, 0).setDepth(30).setVisible(this.controlesTactilesActivos);
-    const crearBotonTactil = (x, y, r, texto, onDown, onUp) => {
-      const circ = this.add.circle(x, y, r, 0x1a202c, 0.55).setStrokeStyle(2, 0xf6e05e, 0.7).setInteractive();
-      const lbl = this.add.text(x, y, texto, { fontSize: '13px', fontStyle: 'bold', fill: '#f7fafc' }).setOrigin(0.5);
-      circ.on('pointerdown', () => { AudioRetro.iniciar(); circ.setAlpha(0.95); onDown(); });
-      circ.on('pointerup', () => { circ.setAlpha(0.55); if (onUp) onUp(); });
-      circ.on('pointerout', () => { circ.setAlpha(0.55); if (onUp) onUp(); });
-      this.grupoTactil.add([circ, lbl]);
+  crearTactil() {
+    this.grupoTactil = this.add.container(0, 0).setScrollFactor(0).setDepth(40).setVisible(this.tactilActivo);
+    const btn = (x, y, r, txt, down, up) => {
+      const c = this.add.circle(x, y, r, 0x1a202c, 0.55).setStrokeStyle(2, 0xf6e05e, 0.7).setInteractive();
+      const l = this.add.text(x, y, txt, { fontSize: '12px', fontStyle: 'bold', fill: '#fff' }).setOrigin(0.5);
+      c.on('pointerdown', () => { AudioRetro.iniciar(); c.setAlpha(0.95); down(); });
+      c.on('pointerup', () => { c.setAlpha(0.55); if (up) up(); });
+      c.on('pointerout', () => { c.setAlpha(0.55); if (up) up(); });
+      this.grupoTactil.add([c, l]);
     };
-
-    crearBotonTactil(65, 430, 30, '◀', () => this.touchState.izq = true, () => this.touchState.izq = false);
-    crearBotonTactil(145, 430, 30, '▶', () => this.touchState.der = true, () => this.touchState.der = false);
-    crearBotonTactil(105, 365, 26, '▲', () => this.touchState.arriba = true, () => this.touchState.arriba = false);
-    crearBotonTactil(105, 488, 24, '▼', () => this.touchState.abajo = true, () => this.touchState.abajo = false);
-
-    crearBotonTactil(885, 430, 32, 'SALTO', () => { this.jumpBufferTimer = 120; });
-    crearBotonTactil(805, 445, 30, 'ESPADA', () => {
+    btn(60, 440, 28, '◀', () => this.tactil.izq = true, () => this.tactil.izq = false);
+    btn(135, 440, 28, '▶', () => this.tactil.der = true, () => this.tactil.der = false);
+    btn(98, 378, 24, '▲', () => this.tactil.arr = true, () => this.tactil.arr = false);
+    btn(98, 495, 22, '▼', () => this.tactil.abj = true, () => this.tactil.abj = false);
+    btn(890, 440, 30, 'SALTO', () => { this.jumpBuf = 120; });
+    btn(815, 450, 28, 'ESPADA', () => {
       if (this.puedeAtacar && !this.enDash) {
-        let dir = this.mirandoDerecha ? 'derecha' : 'izquierda';
-        if (this.touchState.arriba) dir = 'arriba';
-        else if (this.touchState.abajo && !this.tate.body.touching.down) dir = 'abajo';
-        this.atacarDireccional(dir);
+        let d = this.mirandoDer ? 'der' : 'izq';
+        if (this.tactil.arr) d = 'arr';
+        else if (this.tactil.abj && !this.tate.body.touching.down) d = 'abj';
+        this.atacar(d);
       }
     });
-    crearBotonTactil(885, 355, 26, 'DASH', () => { if (this.puedeDash && !this.enDash) this.ejecutarDash(); });
-    crearBotonTactil(815, 365, 26, 'RAYO', () => { if (!this.enDash && this.alma >= 33) this.lanzarHechizoAstral(); });
-    crearBotonTactil(745, 445, 25, 'CURA', () => this.touchState.curar = true, () => this.touchState.curar = false);
+    btn(890, 368, 24, 'DASH', () => { if (this.puedeDash && !this.enDash) this.dash(); });
+    btn(820, 375, 24, 'RAYO', () => { if (!this.enDash && this.estado.alma >= 33) this.rayo(); });
+    btn(752, 450, 23, 'CURA', () => this.tactil.curar = true, () => this.tactil.curar = false);
   }
 
   actualizarHUD() {
-    const llenos = '♥ '.repeat(this.vida);
-    const vacios = '♡ '.repeat(Math.max(0, this.vidaMax - this.vida));
-    this.txtCorazones.setText(this.modoDiosCreador ? `${llenos} [MODO DIOS]` : `${llenos}${vacios}`);
-    this.txtCombo.setText(this.combo >= 2 ? `🔥 COMBO x${this.combo}` : '');
-    this.barraAlma.width = Math.max(0, (this.alma / this.almaMax) * 160);
-    this.barraJefe.width = Math.max(0, (this.jefe.vida / this.jefe.vidaMax) * 620);
-    this.txtFaseJefe.setText(`FASE ${this.jefe.fase}/4  (${this.jefe.vida} HP)`);
+    const s = this.estado;
+    const sellosTxt = s.sellos.map(ok => ok ? '✦' : '✧').join('');
+    this.txtHp.setText('♥'.repeat(s.vida) + '♡'.repeat(Math.max(0, s.vidaMax - s.vida)) + (s.modoDios ? ' [DIOS]' : ''));
+    this.barAlma.width = Math.max(0, (s.alma / 100) * 140);
+    this.txtStats.setText(`🪙 ${s.monedas}  |  ⚔️ Nv.${s.nivelEspada}  |  Sellos: ${sellosTxt}  |  Guardianes: ${s.guardianesMuertos}/40`);
   }
 
-  incrementarCombo() {
-    this.combo++;
-    if (this.combo > this.maxCombo) this.maxCombo = this.combo;
-    this.actualizarHUD();
-  }
-
-  mostrarBanner(texto, color = '#f6e05e') {
-    this.bannerAviso.setText(texto).setFill(color).setAlpha(1);
-    this.tweens.killTweensOf(this.bannerAviso);
-    this.tweens.add({
-      targets: this.bannerAviso,
-      alpha: 0,
-      delay: 1400,
-      duration: 600
-    });
-  }
-
-  aplicarHitstop(ms = 35) {
-    if (this.physics.world.isPaused) return;
-    this.physics.world.pause();
-    setTimeout(() => {
-      if (this.scene && this.scene.isActive()) {
-        this.physics.world.resume();
-      }
-    }, ms);
+  avisar(txt, col = '#f6e05e') {
+    this.banner.setText(txt).setFill(col).setAlpha(1);
+    this.tweens.killTweensOf(this.banner);
+    this.tweens.add({ targets: this.banner, alpha: 0, delay: 1300, duration: 500 });
   }
 
   update(time, delta) {
-    if (this.combateTerminado) return;
-
-    // ATAJOS PRIVADOS EXCLUSIVOS DE TU NAVEGADOR
-    if (esCreadorAutorizado()) {
+    // Atajos privados del creador
+    if (esCreador()) {
       if (Phaser.Input.Keyboard.JustDown(this.keys.P)) {
-        this.modoDiosCreador = !this.modoDiosCreador;
-        this.vida = this.vidaMax;
-        this.alma = 100;
+        this.estado.modoDios = !this.estado.modoDios;
+        this.estado.vida = this.estado.vidaMax;
+        this.estado.alma = 100;
+        this.estado.monedas = 9999;
         this.actualizarHUD();
-        this.mostrarBanner(
-          this.modoDiosCreador ? '🛠️ MODO DIOS ACTIVADO (SOLO TU PESTAÑA)' : '🛠️ MODO DIOS DESACTIVADO',
-          '#68d391'
-        );
+        this.avisar(this.estado.modoDios ? '🛠️ MODO DIOS + ORO ACTIVADO' : '🛠️ MODO DIOS DESACTIVADO', '#68d391');
       }
       if (Phaser.Input.Keyboard.JustDown(this.keys.O)) {
-        this.danarJefe(450, this.jefe.x, this.jefe.y, true);
+        this.estado.sellos = [true, true, true, true];
+        this.estado.nivelEspada = 10;
+        this.actualizarHerrero();
+        this.actualizarHUD();
+        this.avisar('🛠️ 4 SELLOS DIVINOS + ESPADA NV.10 OBTENIDOS', '#68d391');
       }
       if (Phaser.Input.Keyboard.JustDown(this.keys.I)) {
-        this.danarJefe(this.jefe.vida, this.jefe.x, this.jefe.y, true);
+        this.estado.sellos = [true, true, true, true];
+        this.scene.start('ArenaJefeScene', { estado: this.estado });
+        return;
       }
     }
 
     if (Phaser.Input.Keyboard.JustDown(this.keys.T)) {
-      this.controlesTactilesActivos = !this.controlesTactilesActivos;
-      this.grupoTactil.setVisible(this.controlesTactilesActivos);
+      this.tactilActivo = !this.tactilActivo;
+      this.grupoTactil.setVisible(this.tactilActivo);
     }
 
-    if (Phaser.Input.Keyboard.JustDown(this.keys.M)) {
-      AudioRetro.iniciar();
-      AudioRetro.silenciado = !AudioRetro.silenciado;
-      this.mostrarBanner(AudioRetro.silenciado ? '🔇 AUDIO SILENCIADO' : '🔊 AUDIO ACTIVADO', '#90cdf4');
+    if (this.puntoMapa) {
+      this.puntoMapa.x = 372 + (this.tate.x / this.MUNDO_W) * 216;
     }
 
-    this.auraJefe.setPosition(this.jefe.x, this.jefe.y);
-
-    const izq = this.cursors.left.isDown || this.keys.A.isDown || this.touchState.izq;
-    const der = this.cursors.right.isDown || this.keys.D.isDown || this.touchState.der;
-    const arriba = this.cursors.up.isDown || this.keys.W.isDown || this.touchState.arriba;
-    const abajo = this.cursors.down.isDown || this.keys.S.isDown || this.touchState.abajo;
-    const saltoJustDown = Phaser.Input.Keyboard.JustDown(this.cursors.up) ||
-                          Phaser.Input.Keyboard.JustDown(this.keys.W) ||
-                          Phaser.Input.Keyboard.JustDown(this.keys.SPACE);
-    const saltoSoltado = Phaser.Input.Keyboard.JustUp(this.cursors.up) ||
-                         Phaser.Input.Keyboard.JustUp(this.keys.W) ||
-                         Phaser.Input.Keyboard.JustUp(this.keys.SPACE);
-
-    const enSuelo = this.tate.body.touching.down;
-
-    if (enSuelo) {
-      this.coyoteTimer = 110;
-    } else {
-      this.coyoteTimer = Math.max(0, this.coyoteTimer - delta);
-    }
-
-    if (saltoJustDown) {
-      this.jumpBufferTimer = 120;
-    } else {
-      this.jumpBufferTimer = Math.max(0, this.jumpBufferTimer - delta);
-    }
-
-    // Canalización de Curación (Mantener Q, H o botón táctil CURA durante 1.0 segundo)
-    const intentandoCurar = (this.keys.Q.isDown || this.keys.H.isDown || this.touchState.curar) &&
-                            enSuelo && !this.enDash &&
-                            this.alma >= 33 && this.vida < this.vidaMax;
-
-    if (intentandoCurar) {
-      this.tate.setVelocityX(0);
-      this.tate.stop();
-      this.tate.setTexture('tate_0');
-      this.tiempoCurando += delta;
-      this.anilloCuracion.setVisible(true).setPosition(this.tate.x, this.tate.y);
-      const progreso = Math.min(1, this.tiempoCurando / 1000);
-      this.anilloCuracion.setScale(1.4 - progreso * 0.8);
-
-      if (Math.random() < 0.35) {
-        this.crearChispas(this.tate.x + Phaser.Math.Between(-16, 16), this.tate.y + 12, 0x90cdf4, 1);
+    // Interacciones en Michilandia
+    if (ZONAS[this.zonaKey].aldea) {
+      // Fuente curativa
+      if (Math.abs(this.tate.x - 1320) < 55 && (this.estado.vida < this.estado.vidaMax || this.estado.alma < 100)) {
+        this.estado.vida = this.estado.vidaMax;
+        this.estado.alma = 100;
+        AudioRetro.curar();
+        this.actualizarHUD();
+        this.avisar('✨ VIDA Y ALMA RESTAURADAS EN LA FUENTE', '#63b3ed');
       }
+      // Cartógrafo [E]
+      if (Phaser.Input.Keyboard.JustDown(this.keys.E) && Math.abs(this.tate.x - 520) < 70) {
+        const sigZona = ['abismo', 'michiferno', 'escalera', 'cielo'].find(z => !this.estado.mapas[z]);
+        if (!sigZona) {
+          this.avisar('🗺️ YA TIENES TODOS LOS MAPAS DEL REINO', '#68d391');
+        } else if (this.estado.monedas >= 30) {
+          this.estado.monedas -= 30;
+          this.estado.mapas[sigZona] = true;
+          AudioRetro.moneda();
+          this.actualizarHUD();
+          this.avisar(`🗺️ MAPA DE ${ZONAS[sigZona].nombre.split(' ')[0]} COMPRADO`, '#63b3ed');
+        } else {
+          this.avisar('🪙 NECESITAS 30 MONEDAS PARA EL MAPA', '#f56565');
+        }
+      }
+      // Herrero [R]
+      if (Phaser.Input.Keyboard.JustDown(this.keys.R) && Math.abs(this.tate.x - 920) < 70) {
+        const costo = this.estado.nivelEspada * 30;
+        if (this.estado.nivelEspada >= 10) {
+          this.avisar('⚔️ LA ESPADA DE MIAUCERO YA ESTÁ AL MÁXIMO', '#f6e05e');
+        } else if (this.estado.monedas >= costo) {
+          this.estado.monedas -= costo;
+          this.estado.nivelEspada++;
+          AudioRetro.faseUp();
+          this.actualizarHerrero();
+          this.actualizarHUD();
+          this.avisar(`⚔️ ESPADA FORJADA A NIVEL ${this.estado.nivelEspada}`, '#f6e05e');
+        } else {
+          this.avisar(`🪙 NECESITAS ${costo} MONEDAS PARA FORJAR`, '#f56565');
+        }
+      }
+    }
 
+    // IA de Guardianes y Jefes de Zona
+    this.enemigos.children.iterate(e => {
+      if (!e || !e.active) return;
+      if (!e.esJefe) {
+        e.iaTimer += delta;
+        if (e.iaTimer > 1500) { e.iaTimer = 0; e.dir *= -1; }
+        e.setVelocityX(e.dir * 95);
+      } else {
+        e.atkTimer += delta;
+        const dist = Phaser.Math.Distance.Between(e.x, e.y, this.tate.x, this.tate.y);
+        if (dist < 620 && e.atkTimer > 1800) {
+          e.atkTimer = 0;
+          const d = this.tate.x < e.x ? -1 : 1;
+          e.setTint(0xf56565);
+          AudioRetro.telegrafo();
+          this.time.delayedCall(600, () => {
+            if (!e.active) return;
+            e.clearTint();
+            e.setTint(ZONAS[this.zonaKey].color);
+            e.setVelocityX(d * 380);
+            const orbe = this.proyEne.create(e.x, e.y, 'orbeAzul');
+            orbe.setVelocityX(d * 340);
+            this.time.delayedCall(1800, () => { if (orbe.active) orbe.destroy(); });
+            this.time.delayedCall(550, () => { if (e.active) e.setVelocityX(0); });
+          });
+        }
+      }
+    });
+
+    // Movimiento, salto variable, Coyote Time, Dash y Combate
+    const izq = this.cursors.left.isDown || this.keys.A.isDown || this.tactil.izq;
+    const der = this.cursors.right.isDown || this.keys.D.isDown || this.tactil.der;
+    const arr = this.cursors.up.isDown || this.keys.W.isDown || this.tactil.arr;
+    const abj = this.cursors.down.isDown || this.keys.S.isDown || this.tactil.abj;
+    const jumpDown = Phaser.Input.Keyboard.JustDown(this.cursors.up) || Phaser.Input.Keyboard.JustDown(this.keys.W) || Phaser.Input.Keyboard.JustDown(this.keys.SPACE);
+    const jumpUp = Phaser.Input.Keyboard.JustUp(this.cursors.up) || Phaser.Input.Keyboard.JustUp(this.keys.W) || Phaser.Input.Keyboard.JustUp(this.keys.SPACE);
+    const suelo = this.tate.body.touching.down;
+
+    this.coyote = suelo ? 110 : Math.max(0, this.coyote - delta);
+    this.jumpBuf = jumpDown ? 120 : Math.max(0, this.jumpBuf - delta);
+
+    // Curar [Q / H]
+    if ((this.keys.Q.isDown || this.keys.H.isDown || this.tactil.curar) && suelo && !this.enDash && this.estado.alma >= 33 && this.estado.vida < this.estado.vidaMax) {
+      this.tate.setVelocityX(0);
+      this.tiempoCurando += delta;
       if (this.tiempoCurando >= 1000) {
         this.tiempoCurando = 0;
-        this.anilloCuracion.setVisible(false);
-        this.alma -= 33;
-        this.vida = Math.min(this.vidaMax, this.vida + 1);
+        this.estado.alma -= 33;
+        this.estado.vida++;
         AudioRetro.curar();
-        this.crearChispas(this.tate.x, this.tate.y, 0xffffff, 18);
+        this.chispas(this.tate.x, this.tate.y, 0xffffff, 14);
         this.actualizarHUD();
       }
       return;
     } else {
       this.tiempoCurando = 0;
-      this.anilloCuracion.setVisible(false);
     }
 
-    // Dash horizontal con invulnerabilidad [X / Shift]
-    if ((Phaser.Input.Keyboard.JustDown(this.keys.X) || Phaser.Input.Keyboard.JustDown(this.keys.SHIFT)) &&
-        this.puedeDash && !this.enDash) {
-      this.ejecutarDash();
+    if ((Phaser.Input.Keyboard.JustDown(this.keys.X) || Phaser.Input.Keyboard.JustDown(this.keys.SHIFT)) && this.puedeDash && !this.enDash) {
+      this.dash();
     }
 
     if (!this.enDash) {
       if (izq) {
         this.tate.setVelocityX(-320);
-        this.mirandoDerecha = false;
+        this.mirandoDer = false;
         this.tate.setFlipX(true);
-        if (enSuelo) this.tate.play('tate_caminar', true);
+        if (suelo) this.tate.play('tate_caminar', true);
       } else if (der) {
         this.tate.setVelocityX(320);
-        this.mirandoDerecha = true;
+        this.mirandoDer = true;
         this.tate.setFlipX(false);
-        if (enSuelo) this.tate.play('tate_caminar', true);
+        if (suelo) this.tate.play('tate_caminar', true);
       } else {
         this.tate.setVelocityX(0);
-        if (enSuelo) {
-          this.tate.stop();
-          this.tate.setTexture('tate_0');
-        }
+        if (suelo) { this.tate.stop(); this.tate.setTexture('tate_0'); }
       }
+      if (!suelo) { this.tate.stop(); this.tate.setTexture('tate_jump'); }
 
-      if (!enSuelo) {
-        this.tate.stop();
-        this.tate.setTexture('tate_jump');
-      }
-
-      if (this.jumpBufferTimer > 0 && this.coyoteTimer > 0) {
-        this.jumpBufferTimer = 0;
-        this.coyoteTimer = 0;
+      if (this.jumpBuf > 0 && this.coyote > 0) {
+        this.jumpBuf = 0;
+        this.coyote = 0;
         AudioRetro.salto();
-        this.tate.setVelocityY(-700);
-        this.crearChispas(this.tate.x, this.tate.y + 14, 0xcbd5e0, 5);
+        this.tate.setVelocityY(-690);
       }
-
-      if (saltoSoltado && this.tate.body.velocity.y < -220) {
+      if (jumpUp && this.tate.body.velocity.y < -220) {
         this.tate.setVelocityY(this.tate.body.velocity.y * 0.48);
       }
-
-      this.tate.body.setGravityY(this.tate.body.velocity.y > 0 ? 540 : 0);
+      this.tate.body.setGravityY(this.tate.body.velocity.y > 0 ? 520 : 0);
     }
 
-    // Combate direccional [Z / J]
-    if ((Phaser.Input.Keyboard.JustDown(this.keys.Z) || Phaser.Input.Keyboard.JustDown(this.keys.J)) &&
-        this.puedeAtacar && !this.enDash) {
-      let dir = this.mirandoDerecha ? 'derecha' : 'izquierda';
-      if (arriba) dir = 'arriba';
-      else if (abajo && !enSuelo) dir = 'abajo';
-      this.atacarDireccional(dir);
+    if ((Phaser.Input.Keyboard.JustDown(this.keys.Z) || Phaser.Input.Keyboard.JustDown(this.keys.J)) && this.puedeAtacar && !this.enDash) {
+      let d = this.mirandoDer ? 'der' : 'izq';
+      if (arr) d = 'arr';
+      else if (abj && !suelo) d = 'abj';
+      this.atacar(d);
     }
 
-    // Hechizo Rayo Astral [C / K]
-    if ((Phaser.Input.Keyboard.JustDown(this.keys.C) || Phaser.Input.Keyboard.JustDown(this.keys.K)) &&
-        !this.enDash && this.alma >= 33) {
-      this.lanzarHechizoAstral();
+    if ((Phaser.Input.Keyboard.JustDown(this.keys.C) || Phaser.Input.Keyboard.JustDown(this.keys.K)) && !this.enDash && this.estado.alma >= 33) {
+      this.rayo();
     }
   }
 
-  ejecutarDash() {
+  dash() {
     this.enDash = true;
     this.puedeDash = false;
     AudioRetro.dash();
-    this.tate.setAlpha(0.55);
-    this.tate.setTint(0x63b3ed);
+    this.tate.setAlpha(0.55).setTint(0x63b3ed);
     this.tate.body.setGravityY(0);
-    this.tate.setVelocityY(0);
-    this.tate.setVelocityX(this.mirandoDerecha ? 740 : -740);
-
-    for (let i = 0; i < 3; i++) {
-      this.time.delayedCall(i * 45, () => {
-        if (!this.tate.active) return;
-        const sombra = this.add.image(this.tate.x, this.tate.y, 'tate_jump')
-          .setFlipX(this.tate.flipX)
-          .setTint(0x63b3ed)
-          .setAlpha(0.45)
-          .setDepth(7);
-        this.tweens.add({
-          targets: sombra,
-          alpha: 0,
-          duration: 180,
-          onComplete: () => sombra.destroy()
-        });
-      });
-    }
-
+    this.tate.setVelocity(this.mirandoDer ? 720 : -720, 0);
     this.time.delayedCall(185, () => {
       this.enDash = false;
       this.tate.setAlpha(1);
       if (!this.invulnerable) this.tate.clearTint();
       this.tate.setVelocityX(0);
     });
-
-    this.time.delayedCall(720, () => {
-      this.puedeDash = true;
-    });
+    this.time.delayedCall(700, () => { this.puedeDash = true; });
   }
 
-  atacarDireccional(dir) {
+  atacar(dir) {
     this.puedeAtacar = false;
     AudioRetro.espada();
+    let hx = this.tate.x, hy = this.tate.y, ang = 0;
+    if (dir === 'der') { hx += 42; ang = 0; }
+    else if (dir === 'izq') { hx -= 42; ang = Math.PI; }
+    else if (dir === 'arr') { hy -= 44; ang = -Math.PI / 2; }
+    else if (dir === 'abj') { hy += 44; ang = Math.PI / 2; }
 
-    let hx = this.tate.x;
-    let hy = this.tate.y;
-    let angulo = 0;
+    this.espadaVis.setPosition(hx, hy).setRotation(ang).setVisible(true);
+    this.arcoVis.setPosition(hx, hy).setRotation(ang).setVisible(true);
 
-    if (dir === 'derecha') { hx += 44; angulo = 0; }
-    else if (dir === 'izquierda') { hx -= 44; angulo = Math.PI; }
-    else if (dir === 'arriba') { hy -= 46; angulo = -Math.PI / 2; }
-    else if (dir === 'abajo') { hy += 46; angulo = Math.PI / 2; }
-
-    this.espadaVisual.setPosition(hx, hy).setRotation(angulo).setVisible(true);
-    this.arcoVisual.setPosition(hx, hy).setRotation(angulo).setVisible(true);
-
-    let golpeoAlgo = false;
-
-    if (Phaser.Math.Distance.Between(hx, hy, this.jefe.x, this.jefe.y) < 92) {
-      golpeoAlgo = true;
-      AudioRetro.impactoEspada();
-      this.aplicarHitstop(32);
-      this.incrementarCombo();
-      this.danarJefe(60, hx, hy, false);
-      this.alma = Math.min(this.almaMax, this.alma + 22);
-      this.actualizarHUD();
-
-      if (dir === 'abajo') {
-        AudioRetro.pogo();
-        this.tate.setVelocityY(-625);
-        this.puedeDash = true;
-      } else {
-        const push = dir === 'derecha' ? -175 : (dir === 'izquierda' ? 175 : 0);
-        if (push !== 0) this.tate.setVelocityX(push);
-      }
-    }
-
-    const desviarGrupo = (grupo) => {
-      grupo.children.iterate(obj => {
-        if (!obj || !obj.active) return;
-        if (Phaser.Math.Distance.Between(hx, hy, obj.x, obj.y) < 62) {
-          golpeoAlgo = true;
-          AudioRetro.impactoEspada();
-          this.crearChispas(obj.x, obj.y, 0xf6e05e, 8);
-          obj.destroy();
-          if (dir === 'abajo') {
-            AudioRetro.pogo();
-            this.tate.setVelocityY(-625);
-            this.puedeDash = true;
-          }
+    const dmg = 35 + this.estado.nivelEspada * 12;
+    this.enemigos.children.iterate(e => {
+      if (!e || !e.active) return;
+      if (Phaser.Math.Distance.Between(hx, hy, e.x, e.y) < 76) {
+        AudioRetro.impacto();
+        this.danarEnemigo(e, dmg, hx);
+        this.estado.alma = Math.min(100, this.estado.alma + 20);
+        this.actualizarHUD();
+        if (dir === 'abj') {
+          AudioRetro.pogo();
+          this.tate.setVelocityY(-610);
+          this.puedeDash = true;
         }
-      });
-    };
-    desviarGrupo(this.proyectilesJefe);
-    desviarGrupo(this.ondasJefe);
-
-    if (golpeoAlgo) {
-      this.crearChispas(hx, hy, 0xfefcbf, 11);
-    }
-
-    this.time.delayedCall(115, () => {
-      this.espadaVisual.setVisible(false);
-      this.arcoVisual.setVisible(false);
+      }
     });
 
-    this.time.delayedCall(210, () => {
-      this.puedeAtacar = true;
+    this.proyEne.children.iterate(p => {
+      if (!p || !p.active) return;
+      if (Phaser.Math.Distance.Between(hx, hy, p.x, p.y) < 58) {
+        this.chispas(p.x, p.y, 0xf6e05e, 7);
+        p.destroy();
+        if (dir === 'abj') { AudioRetro.pogo(); this.tate.setVelocityY(-610); this.puedeDash = true; }
+      }
     });
+
+    this.time.delayedCall(115, () => { this.espadaVis.setVisible(false); this.arcoVis.setVisible(false); });
+    this.time.delayedCall(210, () => { this.puedeAtacar = true; });
   }
 
-  lanzarHechizoAstral() {
-    this.alma -= 33;
+  rayo() {
+    this.estado.alma -= 33;
     this.actualizarHUD();
     AudioRetro.hechizo();
-    this.cameras.main.shake(150, 0.013);
-
-    const dir = this.mirandoDerecha ? 1 : -1;
-    this.tate.setVelocityX(-dir * 165);
-
-    const rayo = this.hechizosTate.create(this.tate.x + dir * 38, this.tate.y, 'rayoTate');
-    rayo.setFlipX(!this.mirandoDerecha);
-    rayo.setVelocityX(dir * 880);
-    rayo.golpeo = false;
-
-    this.crearChispas(this.tate.x + dir * 24, this.tate.y, 0x63b3ed, 14);
-    this.time.delayedCall(1200, () => { if (rayo.active) rayo.destroy(); });
+    const d = this.mirandoDer ? 1 : -1;
+    const r = this.rayosTate.create(this.tate.x + d * 36, this.tate.y, 'rayoTate');
+    r.setFlipX(!this.mirandoDer).setVelocityX(d * 860);
+    r.hits = new Set();
+    this.time.delayedCall(1100, () => { if (r.active) r.destroy(); });
   }
 
-  cicloIAJefe() {
-    if (this.combateTerminado || !this.jefe.active) return;
-
-    const patronesPorFase = {
-      1: ['embestida', 'saltoOndas'],
-      2: ['embestida', 'saltoOndas', 'lluviaCielo'],
-      3: ['embestida', 'saltoOndas', 'lluviaCielo', 'novaRadial'],
-      4: ['embestida', 'saltoOndas', 'novaRadial', 'pilaresDivinos']
-    };
-    const patron = Phaser.Utils.Array.GetRandom(patronesPorFase[this.jefe.fase]);
-    this.jefe.enTelegrafo = true;
-
-    const dirTate = this.tate.x < this.jefe.x ? -1 : 1;
-    this.jefe.setFlipX(dirTate < 0);
-
-    AudioRetro.telegrafo();
-    const coloresTelegrafo = {
-      embestida: 0xf56565,
-      saltoOndas: 0xf6e05e,
-      lluviaCielo: 0x63b3ed,
-      novaRadial: 0xb794f4,
-      pilaresDivinos: 0xfefcbf
-    };
-    const col = coloresTelegrafo[patron];
-    this.jefe.setTint(col);
-    this.auraJefe.setFillStyle(col, 0.45).setScale(0.65);
-    this.tweens.add({ targets: this.auraJefe, scale: 1.55, alpha: 0, duration: 580 });
-
-    // Si prepara Pilares Divinos, muestra líneas guía en el suelo durante los 0.6s
-    let zonasPilares = [];
-    if (patron === 'pilaresDivinos') {
-      const inicio = Phaser.Math.Between(110, 210);
-      for (let x = inicio; x <= 860; x += 190) {
-        zonasPilares.push(x);
-        const aviso = this.add.rectangle(x, 246, 44, 460, 0xfefcbf, 0.16).setDepth(3);
-        this.tweens.add({ targets: aviso, alpha: 0, duration: 590, onComplete: () => aviso.destroy() });
-      }
-    }
-
-    this.time.delayedCall(600, () => {
-      if (this.combateTerminado || !this.jefe.active) return;
-      this.jefe.enTelegrafo = false;
-      this.jefe.clearTint();
-
-      if (patron === 'embestida') {
-        const vel = 520 + this.jefe.fase * 45;
-        this.jefe.setVelocityX(dirTate * vel);
-        this.crearChispas(this.jefe.x, this.jefe.y + 20, 0xf56565, 10);
-        this.time.delayedCall(680, () => {
-          if (this.jefe.active) this.jefe.setVelocityX(0);
-          this.programarSiguienteAtaque();
-        });
-
-      } else if (patron === 'saltoOndas') {
-        this.jefe.esperandoAterrizaje = true;
-        this.jefe.setVelocityY(-760);
-        this.jefe.setVelocityX(dirTate * 210);
-        this.time.delayedCall(1220, () => {
-          if (this.jefe.active) this.jefe.setVelocityX(0);
-          this.programarSiguienteAtaque();
-        });
-
-      } else if (patron === 'lluviaCielo') {
-        const hueco = Phaser.Math.Between(170, 790);
-        const paso = this.jefe.fase >= 3 ? 100 : 120;
-        for (let x = 75; x <= 885; x += paso) {
-          if (Math.abs(x - hueco) < 100) continue;
-          const lanza = this.proyectilesJefe.create(x, 30, 'lanzaCielo');
-          lanza.setVelocityY(350 + this.jefe.fase * 28);
-          this.time.delayedCall(2200, () => { if (lanza.active) lanza.destroy(); });
-        }
-        this.time.delayedCall(960, () => this.programarSiguienteAtaque());
-
-      } else if (patron === 'novaRadial') {
-        this.jefe.setPosition(480, 305);
-        this.jefe.setVelocity(0, 0);
-        const totalOrbes = 12;
-        for (let i = 0; i < totalOrbes; i++) {
-          const ang = (Math.PI * 2 / totalOrbes) * i;
-          const orbe = this.proyectilesJefe.create(this.jefe.x, this.jefe.y, 'orbeAzul');
-          this.physics.velocityFromRotation(ang, 295, orbe.body.velocity);
-          this.time.delayedCall(2600, () => { if (orbe.active) orbe.destroy(); });
-        }
-        this.time.delayedCall(1050, () => this.programarSiguienteAtaque());
-
-      } else if (patron === 'pilaresDivinos') {
-        AudioRetro.pilarLuz();
-        this.cameras.main.shake(180, 0.015);
-        zonasPilares.forEach(px => {
-          const pilar = this.pilaresJefe.create(px, 246, 'pilarDivino');
-          this.time.delayedCall(340, () => { if (pilar.active) pilar.destroy(); });
-        });
-        this.time.delayedCall(820, () => this.programarSiguienteAtaque());
-      }
-    });
-  }
-
-  liberarOndasDeChoque() {
-    this.cameras.main.shake(150, 0.012);
-    [-1, 1].forEach(dir => {
-      const onda = this.ondasJefe.create(this.jefe.x + dir * 30, this.SUELO_Y - 21, 'ondaChoque');
-      onda.setVelocityX(dir * (330 + this.jefe.fase * 32));
-      this.time.delayedCall(2400, () => { if (onda.active) onda.destroy(); });
-    });
-  }
-
-  programarSiguienteAtaque() {
-    if (this.combateTerminado) return;
-    const pausas = { 1: 1050, 2: 880, 3: 740, 4: 600 };
-    this.time.delayedCall(pausas[this.jefe.fase], () => this.cicloIAJefe());
-  }
-
-  danarJefe(cantidad, hitX, hitY, esFuerte) {
-    if (this.combateTerminado) return;
-    this.jefe.vida = Math.max(0, this.jefe.vida - cantidad);
-
-    this.jefe.setTintFill(0xffffff);
+  danarEnemigo(e, dmg, hitX) {
+    e.hp -= dmg;
+    e.setTintFill(0xffffff);
+    this.chispas(e.x, e.y, 0xfefcbf, 8);
     this.time.delayedCall(75, () => {
-      if (this.jefe.active && !this.jefe.enTelegrafo) this.jefe.clearTint();
+      if (e.active) { e.clearTint(); e.setTint(ZONAS[this.zonaKey].color); }
     });
 
-    if (esFuerte) {
-      this.cameras.main.shake(170, 0.015);
-    }
-
-    if (this.jefe.fase === 1 && this.jefe.vida <= 1350) {
-      this.jefe.fase = 2;
-      AudioRetro.faseActual = 2;
-      AudioRetro.cambioFase();
-      this.cameras.main.shake(260, 0.019);
-      this.mostrarBanner('⚡ FASE 2: LLAMA AZUL DESATADA', '#63b3ed');
-    } else if (this.jefe.fase === 2 && this.jefe.vida <= 900) {
-      this.jefe.fase = 3;
-      AudioRetro.faseActual = 3;
-      AudioRetro.cambioFase();
-      this.cameras.main.shake(310, 0.022);
-      this.mostrarBanner('🔮 FASE 3: NOVA CELESTIAL', '#b794f4');
-    } else if (this.jefe.fase === 3 && this.jefe.vida <= 450) {
-      this.jefe.fase = 4;
-      AudioRetro.faseActual = 4;
-      AudioRetro.cambioFase();
-      this.cameras.main.shake(380, 0.026);
-      this.mostrarBanner('🔥 FASE 4: ASCENSIÓN DEL JUICIO FINAL', '#f56565');
-    }
-
-    this.actualizarHUD();
-
-    if (this.jefe.vida <= 0) {
-      this.finalizarCombate(true);
+    if (e.hp <= 0) {
+      if (e.esJefe) {
+        this.estado.sellos[e.idx] = true;
+        this.estado.monedas += 65;
+        AudioRetro.faseUp();
+        this.cameras.main.shake(260, 0.02);
+        this.avisar(`✦ ¡${e.nombre} DERROTADO! SELLO ${e.idx + 1}/4 OBTENIDO (+65 🪙)`, '#f6e05e');
+      } else {
+        this.estado.guardianesMuertos = Math.min(40, this.estado.guardianesMuertos + 1);
+        this.estado.monedas += 12;
+        AudioRetro.moneda();
+      }
+      this.chispas(e.x, e.y, 0xf6e05e, 18);
+      e.destroy();
+      this.actualizarHUD();
     }
   }
 
-  recibirDanoTate(cantidad, fuenteX) {
-    if (this.invulnerable || this.enDash || this.modoDiosCreador || this.combateTerminado) return;
-
+  recibirDano(cant, srcX) {
+    if (this.invulnerable || this.enDash || this.estado.modoDios) return;
     this.invulnerable = true;
-    this.combo = 0; // Reinicia el combo al recibir daño
-    this.tiempoCurando = 0;
-    this.anilloCuracion.setVisible(false);
-
     AudioRetro.dano();
-    this.aplicarHitstop(55);
-    this.vida = Math.max(0, this.vida - cantidad);
+    this.estado.vida = Math.max(0, this.estado.vida - cant);
     this.actualizarHUD();
-
-    this.cameras.main.shake(210, 0.019);
+    this.cameras.main.shake(180, 0.016);
     this.tate.setTint(0xf56565);
-    const dirRetroceso = this.tate.x < fuenteX ? -1 : 1;
-    this.tate.setVelocity(dirRetroceso * 320, -280);
-    this.crearChispas(this.tate.x, this.tate.y, 0xf56565, 16);
+    this.tate.setVelocity(this.tate.x < srcX ? -280 : 280, -250);
 
-    if (this.vida <= 0) {
-      this.finalizarCombate(false);
+    if (this.estado.vida <= 0) {
+      // Respawn seguro en Michilandia conservando tus sellos y espada
+      this.estado.vida = this.estado.vidaMax;
+      this.scene.start('MundoScene', { zona: 'michilandia', estado: this.estado });
       return;
     }
-
-    this.time.delayedCall(950, () => {
-      this.invulnerable = false;
-      this.tate.clearTint();
-    });
+    this.time.delayedCall(900, () => { this.invulnerable = false; this.tate.clearTint(); });
   }
 
-  crearChispas(x, y, color, cantidad) {
-    for (let i = 0; i < cantidad; i++) {
-      const p = this.add.image(x, y, 'chispa').setTint(color).setDepth(15);
-      const ang = Phaser.Math.FloatBetween(0, Math.PI * 2);
-      const dist = Phaser.Math.Between(18, 60);
-      this.tweens.add({
-        targets: p,
-        x: x + Math.cos(ang) * dist,
-        y: y + Math.sin(ang) * dist,
-        alpha: 0,
-        scale: 0.2,
-        duration: Phaser.Math.Between(220, 380),
-        onComplete: () => p.destroy()
-      });
+  chispas(x, y, col, n) {
+    for (let i = 0; i < n; i++) {
+      const p = this.add.image(x, y, 'chispa').setTint(col).setDepth(20);
+      const a = Phaser.Math.FloatBetween(0, Math.PI * 2);
+      const d = Phaser.Math.Between(16, 52);
+      this.tweens.add({ targets: p, x: x + Math.cos(a) * d, y: y + Math.sin(a) * d, alpha: 0, duration: 280, onComplete: () => p.destroy() });
     }
-  }
-
-  finalizarCombate(victoria) {
-    this.combateTerminado = true;
-    const duracionSeg = Math.max(1, Math.round((this.time.now - this.tiempoInicio) / 1000));
-    this.proyectilesJefe.clear(true, true);
-    this.ondasJefe.clear(true, true);
-    this.pilaresJefe.clear(true, true);
-    this.tate.setVelocity(0, 0);
-    this.jefe.setVelocity(0, 0);
-
-    if (victoria) {
-      const prevBest = localStorage.getItem(BEST_TIME_KEY);
-      if (!prevBest || duracionSeg < parseInt(prevBest, 10)) {
-        localStorage.setItem(BEST_TIME_KEY, String(duracionSeg));
-      }
-      AudioRetro.cambioFase();
-      this.cameras.main.shake(450, 0.026);
-      this.crearChispas(this.jefe.x, this.jefe.y, 0xf6e05e, 50);
-      this.jefe.destroy();
-    }
-
-    this.time.delayedCall(1250, () => {
-      this.scene.start('EscenaResultado', {
-        victoria,
-        duracionSeg,
-        vidaRestante: this.vida,
-        maxCombo: this.maxCombo
-      });
-    });
   }
 }
 
 // ==========================================
-// 6. ESCENA DE RESULTADO (VICTORIA / DERROTA + RANGOS)
+// 7. ARENA FINAL: SERAFÍN DE LA LLAMA AZUL (4 FASES)
 // ==========================================
-class EscenaResultado extends Phaser.Scene {
-  constructor() {
-    super('EscenaResultado');
-  }
+class ArenaJefeScene extends Phaser.Scene {
+  constructor() { super('ArenaJefeScene'); }
+  preload() { generarRecursos(this); }
 
   init(data) {
+    this.estado = data.estado || crearEstadoInicial();
+  }
+
+  create() {
+    this.cameras.main.setBackgroundColor('#060913');
+    this.cameras.main.fadeIn(400, 0, 0, 0);
+    AudioRetro.enJefeFinal = true;
+    AudioRetro.fase = 1;
+
+    this.SUELO_Y = 476;
+    this.estado.vida = this.estado.vidaMax;
+    this.estado.alma = Math.max(33, this.estado.alma);
+    this.mirandoDer = true;
+    this.puedeAtacar = true;
+    this.enDash = false;
+    this.puedeDash = true;
+    this.invulnerable = false;
+    this.tiempoCurando = 0;
+    this.coyote = 0;
+    this.jumpBuf = 0;
+    this.fin = false;
+    this.tInicio = this.time.now;
+
+    // Fondo santuario
+    const bg = this.add.graphics();
+    bg.fillStyle(0x0d1322, 0.92);
+    for (let x = 110; x <= 850; x += 245) bg.fillRect(x - 24, 40, 48, 440);
+    bg.lineStyle(2, 0xd69e2e, 0.35);
+    bg.strokeCircle(480, 220, 135);
+
+    this.plataformas = this.physics.add.staticGroup();
+    for (let x = 80; x <= 960; x += 160) this.plataformas.create(x, 512, 'bloqueSuelo').setTint(0xf6e05e);
+    this.plataformas.create(220, 355, 'bloqueSuelo').setScale(0.95, 0.75).refreshBody().setTint(0x63b3ed);
+    this.plataformas.create(740, 355, 'bloqueSuelo').setScale(0.95, 0.75).refreshBody().setTint(0x63b3ed);
+    this.plataformas.create(480, 260, 'bloqueSuelo').setScale(0.95, 0.75).refreshBody().setTint(0x63b3ed);
+
+    this.tate = this.physics.add.sprite(220, 440, 'tate_0');
+    this.tate.setCollideWorldBounds(true).body.setSize(24, 32);
+    this.tate.setDepth(8);
+
+    this.espadaVis = this.add.sprite(this.tate.x, this.tate.y, 'espada_miaucero').setDepth(9).setVisible(false);
+    this.arcoVis = this.add.sprite(this.tate.x, this.tate.y, 'arcoCorte').setDepth(9).setVisible(false);
+
+    this.jefe = this.physics.add.sprite(740, 415, 'serafin_0');
+    this.jefe.play('serafin_anim');
+    this.jefe.setCollideWorldBounds(true).body.setSize(68, 84);
+    this.jefe.setDepth(7);
+    this.jefe.hp = 1800;
+    this.jefe.hpMax = 1800;
+    this.jefe.fase = 1;
+    this.jefe.telegrafo = false;
+    this.jefe.aterrizando = false;
+
+    this.aura = this.add.circle(this.jefe.x, this.jefe.y, 70, 0xf6e05e, 0).setDepth(6);
+    this.proyJefe = this.physics.add.group({ allowGravity: false });
+    this.ondasJefe = this.physics.add.group({ allowGravity: false });
+    this.pilaresJefe = this.physics.add.group({ allowGravity: false });
+    this.rayosTate = this.physics.add.group({ allowGravity: false });
+
+    this.physics.add.collider(this.tate, this.plataformas);
+    this.physics.add.collider(this.jefe, this.plataformas, () => {
+      if (this.jefe.aterrizando && this.jefe.body.touching.down) {
+        this.jefe.aterrizando = false;
+        this.liberarOndas();
+      }
+    });
+
+    this.physics.add.overlap(this.tate, this.jefe, () => this.recibirDano(1, this.jefe.x));
+    this.physics.add.overlap(this.tate, this.proyJefe, (t, p) => {
+      if (this.enDash || this.invulnerable || this.estado.modoDios || this.fin) return;
+      p.destroy();
+      this.recibirDano(1, p.x);
+    });
+    this.physics.add.overlap(this.tate, this.ondasJefe, (t, o) => {
+      if (this.enDash || this.invulnerable || this.estado.modoDios || this.fin) return;
+      o.destroy();
+      this.recibirDano(1, o.x);
+    });
+    this.physics.add.overlap(this.tate, this.pilaresJefe, (t, pil) => {
+      if (this.enDash || this.invulnerable || this.estado.modoDios || this.fin) return;
+      this.recibirDano(1, pil.x);
+    });
+    this.physics.add.overlap(this.rayosTate, this.jefe, (r, j) => {
+      if (!r.hit) {
+        r.hit = true;
+        this.hitstop(45);
+        this.danarJefe(150 + this.estado.nivelEspada * 12, true);
+      }
+    });
+
+    this.cursors = this.input.keyboard.createCursorKeys();
+    this.keys = this.input.keyboard.addKeys({
+      W: 'W', A: 'A', S: 'S', D: 'D', SPACE: 'SPACE',
+      Z: 'Z', J: 'J', X: 'X', SHIFT: 'SHIFT',
+      C: 'C', K: 'K', Q: 'Q', H: 'H', P: 'P', O: 'O', I: 'I'
+    });
+
+    // HUD de batalla final
+    this.add.image(34, 34, 'tate_0').setScale(0.85).setDepth(20);
+    this.txtHp = this.add.text(66, 12, '', { fontSize: '18px', fontStyle: 'bold', fill: '#f7fafc' }).setDepth(20);
+    this.add.rectangle(185, 42, 164, 12, 0x1a202c).setStrokeStyle(1, 0x4a5568).setDepth(20);
+    this.barAlma = this.add.rectangle(105, 42, 53, 8, 0x63b3ed).setOrigin(0, 0.5).setDepth(21);
+
+    this.add.text(480, 486, 'SERAFÍN DE LA LLAMA AZUL — CUMBRE DEL JUICIO DIVINO', {
+      fontSize: '12px', fontStyle: 'bold', fill: '#f6e05e', stroke: '#000', strokeThickness: 3
+    }).setOrigin(0.5).setDepth(20);
+    this.add.rectangle(480, 506, 624, 14, 0x11151f).setStrokeStyle(2, 0xf6e05e).setDepth(20);
+    this.barJefe = this.add.rectangle(170, 506, 620, 10, 0xf6e05e).setOrigin(0, 0.5).setDepth(21);
+    this.txtFase = this.add.text(792, 486, 'FASE 1/4', { fontSize: '11px', fontStyle: 'bold', fill: '#63b3ed' }).setOrigin(1, 0.5).setDepth(20);
+
+    this.banner = this.add.text(480, 120, '', {
+      fontSize: '17px', fontStyle: 'bold', fill: '#f6e05e', stroke: '#000', strokeThickness: 4
+    }).setOrigin(0.5).setDepth(25).setAlpha(0);
+
+    this.actualizarHUD();
+    this.time.delayedCall(1000, () => this.iaJefe());
+  }
+
+  actualizarHUD() {
+    this.txtHp.setText('♥ '.repeat(this.estado.vida) + '♡ '.repeat(Math.max(0, this.estado.vidaMax - this.estado.vida)) + (this.estado.modoDios ? ' [DIOS]' : ''));
+    this.barAlma.width = Math.max(0, (this.estado.alma / 100) * 160);
+    this.barJefe.width = Math.max(0, (this.jefe.hp / this.jefe.hpMax) * 620);
+    this.txtFase.setText(`FASE ${this.jefe.fase}/4 (${this.jefe.hp} HP)`);
+  }
+
+  avisar(txt, col = '#f6e05e') {
+    this.banner.setText(txt).setFill(col).setAlpha(1);
+    this.tweens.killTweensOf(this.banner);
+    this.tweens.add({ targets: this.banner, alpha: 0, delay: 1300, duration: 500 });
+  }
+
+  hitstop(ms) {
+    if (this.physics.world.isPaused) return;
+    this.physics.world.pause();
+    setTimeout(() => { if (this.scene && this.scene.isActive()) this.physics.world.resume(); }, ms);
+  }
+
+  update(time, delta) {
+    if (this.fin) return;
+
+    if (esCreador()) {
+      if (Phaser.Input.Keyboard.JustDown(this.keys.P)) {
+        this.estado.modoDios = !this.estado.modoDios;
+        this.estado.vida = this.estado.vidaMax;
+        this.estado.alma = 100;
+        this.actualizarHUD();
+        this.avisar(this.estado.modoDios ? '🛠️ MODO DIOS ACTIVADO' : '🛠️ MODO DIOS DESACTIVADO', '#68d391');
+      }
+      if (Phaser.Input.Keyboard.JustDown(this.keys.O)) this.danarJefe(450, true);
+      if (Phaser.Input.Keyboard.JustDown(this.keys.I)) this.danarJefe(this.jefe.hp, true);
+    }
+
+    this.aura.setPosition(this.jefe.x, this.jefe.y);
+
+    const izq = this.cursors.left.isDown || this.keys.A.isDown;
+    const der = this.cursors.right.isDown || this.keys.D.isDown;
+    const arr = this.cursors.up.isDown || this.keys.W.isDown;
+    const abj = this.cursors.down.isDown || this.keys.S.isDown;
+    const jumpDown = Phaser.Input.Keyboard.JustDown(this.cursors.up) || Phaser.Input.Keyboard.JustDown(this.keys.W) || Phaser.Input.Keyboard.JustDown(this.keys.SPACE);
+    const jumpUp = Phaser.Input.Keyboard.JustUp(this.cursors.up) || Phaser.Input.Keyboard.JustUp(this.keys.W) || Phaser.Input.Keyboard.JustUp(this.keys.SPACE);
+    const suelo = this.tate.body.touching.down;
+
+    this.coyote = suelo ? 110 : Math.max(0, this.coyote - delta);
+    this.jumpBuf = jumpDown ? 120 : Math.max(0, this.jumpBuf - delta);
+
+    if ((this.keys.Q.isDown || this.keys.H.isDown) && suelo && !this.enDash && this.estado.alma >= 33 && this.estado.vida < this.estado.vidaMax) {
+      this.tate.setVelocityX(0);
+      this.tiempoCurando += delta;
+      if (this.tiempoCurando >= 1000) {
+        this.tiempoCurando = 0;
+        this.estado.alma -= 33;
+        this.estado.vida++;
+        AudioRetro.curar();
+        this.actualizarHUD();
+      }
+      return;
+    } else {
+      this.tiempoCurando = 0;
+    }
+
+    if ((Phaser.Input.Keyboard.JustDown(this.keys.X) || Phaser.Input.Keyboard.JustDown(this.keys.SHIFT)) && this.puedeDash && !this.enDash) {
+      this.enDash = true;
+      this.puedeDash = false;
+      AudioRetro.dash();
+      this.tate.setAlpha(0.55).setTint(0x63b3ed);
+      this.tate.body.setGravityY(0);
+      this.tate.setVelocity(this.mirandoDer ? 740 : -740, 0);
+      this.time.delayedCall(185, () => {
+        this.enDash = false;
+        this.tate.setAlpha(1);
+        if (!this.invulnerable) this.tate.clearTint();
+        this.tate.setVelocityX(0);
+      });
+      this.time.delayedCall(720, () => { this.puedeDash = true; });
+    }
+
+    if (!this.enDash) {
+      if (izq) {
+        this.tate.setVelocityX(-320);
+        this.mirandoDer = false;
+        this.tate.setFlipX(true);
+        if (suelo) this.tate.play('tate_caminar', true);
+      } else if (der) {
+        this.tate.setVelocityX(320);
+        this.mirandoDer = true;
+        this.tate.setFlipX(false);
+        if (suelo) this.tate.play('tate_caminar', true);
+      } else {
+        this.tate.setVelocityX(0);
+        if (suelo) { this.tate.stop(); this.tate.setTexture('tate_0'); }
+      }
+      if (!suelo) { this.tate.stop(); this.tate.setTexture('tate_jump'); }
+
+      if (this.jumpBuf > 0 && this.coyote > 0) {
+        this.jumpBuf = 0;
+        this.coyote = 0;
+        AudioRetro.salto();
+        this.tate.setVelocityY(-700);
+      }
+      if (jumpUp && this.tate.body.velocity.y < -220) {
+        this.tate.setVelocityY(this.tate.body.velocity.y * 0.48);
+      }
+      this.tate.body.setGravityY(this.tate.body.velocity.y > 0 ? 540 : 0);
+    }
+
+    if ((Phaser.Input.Keyboard.JustDown(this.keys.Z) || Phaser.Input.Keyboard.JustDown(this.keys.J)) && this.puedeAtacar && !this.enDash) {
+      let d = this.mirandoDer ? 'der' : 'izq';
+      if (arr) d = 'arr';
+      else if (abj && !suelo) d = 'abj';
+      this.atacar(d);
+    }
+
+    if ((Phaser.Input.Keyboard.JustDown(this.keys.C) || Phaser.Input.Keyboard.JustDown(this.keys.K)) && !this.enDash && this.estado.alma >= 33) {
+      this.estado.alma -= 33;
+      this.actualizarHUD();
+      AudioRetro.hechizo();
+      const d = this.mirandoDer ? 1 : -1;
+      const r = this.rayosTate.create(this.tate.x + d * 38, this.tate.y, 'rayoTate');
+      r.setFlipX(!this.mirandoDer).setVelocityX(d * 880);
+      r.hit = false;
+      this.time.delayedCall(1200, () => { if (r.active) r.destroy(); });
+    }
+  }
+
+  atacar(dir) {
+    this.puedeAtacar = false;
+    AudioRetro.espada();
+    let hx = this.tate.x, hy = this.tate.y, ang = 0;
+    if (dir === 'der') { hx += 44; ang = 0; }
+    else if (dir === 'izq') { hx -= 44; ang = Math.PI; }
+    else if (dir === 'arr') { hy -= 46; ang = -Math.PI / 2; }
+    else if (dir === 'abj') { hy += 46; ang = Math.PI / 2; }
+
+    this.espadaVis.setPosition(hx, hy).setRotation(ang).setVisible(true);
+    this.arcoVis.setPosition(hx, hy).setRotation(ang).setVisible(true);
+
+    if (Phaser.Math.Distance.Between(hx, hy, this.jefe.x, this.jefe.y) < 92) {
+      AudioRetro.impacto();
+      this.hitstop(32);
+      const dmg = 45 + this.estado.nivelEspada * 12;
+      this.danarJefe(dmg, false);
+      this.estado.alma = Math.min(100, this.estado.alma + 22);
+      this.actualizarHUD();
+      if (dir === 'abj') { AudioRetro.pogo(); this.tate.setVelocityY(-625); this.puedeDash = true; }
+      else this.tate.setVelocityX(dir === 'der' ? -175 : (dir === 'izq' ? 175 : 0));
+    }
+
+    const limpiar = (grp) => {
+      grp.children.iterate(o => {
+        if (!o || !o.active) return;
+        if (Phaser.Math.Distance.Between(hx, hy, o.x, o.y) < 62) {
+          o.destroy();
+          if (dir === 'abj') { AudioRetro.pogo(); this.tate.setVelocityY(-625); this.puedeDash = true; }
+        }
+      });
+    };
+    limpiar(this.proyJefe);
+    limpiar(this.ondasJefe);
+
+    this.time.delayedCall(115, () => { this.espadaVis.setVisible(false); this.arcoVis.setVisible(false); });
+    this.time.delayedCall(210, () => { this.puedeAtacar = true; });
+  }
+
+  iaJefe() {
+    if (this.fin || !this.jefe.active) return;
+    const map = {
+      1: ['embestida', 'salto'],
+      2: ['embestida', 'salto', 'lluvia'],
+      3: ['embestida', 'salto', 'lluvia', 'nova'],
+      4: ['embestida', 'salto', 'nova', 'pilares']
+    };
+    const pat = Phaser.Utils.Array.GetRandom(map[this.jefe.fase]);
+    this.jefe.telegrafo = true;
+    const d = this.tate.x < this.jefe.x ? -1 : 1;
+    this.jefe.setFlipX(d < 0);
+
+    AudioRetro.telegrafo();
+    const cols = { embestida: 0xf56565, salto: 0xf6e05e, lluvia: 0x63b3ed, nova: 0xb794f4, pilares: 0xfefcbf };
+    this.jefe.setTint(cols[pat]);
+    this.aura.setFillStyle(cols[pat], 0.45).setScale(0.65);
+    this.tweens.add({ targets: this.aura, scale: 1.55, alpha: 0, duration: 580 });
+
+    let zonas = [];
+    if (pat === 'pilares') {
+      const ini = Phaser.Math.Between(110, 210);
+      for (let x = ini; x <= 860; x += 190) {
+        zonas.push(x);
+        const av = this.add.rectangle(x, 246, 44, 460, 0xfefcbf, 0.16).setDepth(3);
+        this.tweens.add({ targets: av, alpha: 0, duration: 590, onComplete: () => av.destroy() });
+      }
+    }
+
+    this.time.delayedCall(600, () => {
+      if (this.fin || !this.jefe.active) return;
+      this.jefe.telegrafo = false;
+      this.jefe.clearTint();
+
+      if (pat === 'embestida') {
+        this.jefe.setVelocityX(d * (520 + this.jefe.fase * 45));
+        this.time.delayedCall(680, () => { if (this.jefe.active) this.jefe.setVelocityX(0); this.sigAtaque(); });
+      } else if (pat === 'salto') {
+        this.jefe.aterrizando = true;
+        this.jefe.setVelocity(d * 210, -760);
+        this.time.delayedCall(1220, () => { if (this.jefe.active) this.jefe.setVelocityX(0); this.sigAtaque(); });
+      } else if (pat === 'lluvia') {
+        const hueco = Phaser.Math.Between(170, 790);
+        for (let x = 75; x <= 885; x += 110) {
+          if (Math.abs(x - hueco) < 100) continue;
+          const l = this.proyJefe.create(x, 30, 'lanzaCielo').setVelocityY(360 + this.jefe.fase * 25);
+          this.time.delayedCall(2200, () => { if (l.active) l.destroy(); });
+        }
+        this.time.delayedCall(960, () => this.sigAtaque());
+      } else if (pat === 'nova') {
+        this.jefe.setPosition(480, 305).setVelocity(0, 0);
+        for (let i = 0; i < 12; i++) {
+          const a = (Math.PI * 2 / 12) * i;
+          const o = this.proyJefe.create(this.jefe.x, this.jefe.y, 'orbeAzul');
+          this.physics.velocityFromRotation(a, 295, o.body.velocity);
+          this.time.delayedCall(2600, () => { if (o.active) o.destroy(); });
+        }
+        this.time.delayedCall(1050, () => this.sigAtaque());
+      } else if (pat === 'pilares') {
+        AudioRetro.pilar();
+        this.cameras.main.shake(180, 0.015);
+        zonas.forEach(px => {
+          const p = this.pilaresJefe.create(px, 246, 'pilarDivino');
+          this.time.delayedCall(340, () => { if (p.active) p.destroy(); });
+        });
+        this.time.delayedCall(820, () => this.sigAtaque());
+      }
+    });
+  }
+
+  liberarOndas() {
+    this.cameras.main.shake(150, 0.012);
+    [-1, 1].forEach(d => {
+      const o = this.ondasJefe.create(this.jefe.x + d * 30, this.SUELO_Y - 21, 'ondaChoque').setVelocityX(d * (330 + this.jefe.fase * 32));
+      this.time.delayedCall(2400, () => { if (o.active) o.destroy(); });
+    });
+  }
+
+  sigAtaque() {
+    if (this.fin) return;
+    const pausas = { 1: 1050, 2: 880, 3: 740, 4: 600 };
+    this.time.delayedCall(pausas[this.jefe.fase], () => this.iaJefe());
+  }
+
+  danarJefe(dmg, fuerte) {
+    if (this.fin) return;
+    this.jefe.hp = Math.max(0, this.jefe.hp - dmg);
+    this.jefe.setTintFill(0xffffff);
+    this.time.delayedCall(75, () => { if (this.jefe.active && !this.jefe.telegrafo) this.jefe.clearTint(); });
+    if (fuerte) this.cameras.main.shake(170, 0.015);
+
+    if (this.jefe.fase === 1 && this.jefe.hp <= 1350) {
+      this.jefe.fase = 2; AudioRetro.fase = 2; AudioRetro.faseUp();
+      this.avisar('⚡ FASE 2: LLAMA AZUL DESATADA', '#63b3ed');
+    } else if (this.jefe.fase === 2 && this.jefe.hp <= 900) {
+      this.jefe.fase = 3; AudioRetro.fase = 3; AudioRetro.faseUp();
+      this.avisar('🔮 FASE 3: NOVA CELESTIAL', '#b794f4');
+    } else if (this.jefe.fase === 3 && this.jefe.hp <= 450) {
+      this.jefe.fase = 4; AudioRetro.fase = 4; AudioRetro.faseUp();
+      this.avisar('🔥 FASE 4: ASCENSIÓN DEL JUICIO FINAL', '#f56565');
+    }
+
+    this.actualizarHUD();
+    if (this.jefe.hp <= 0) this.terminar(true);
+  }
+
+  recibirDano(cant, srcX) {
+    if (this.invulnerable || this.enDash || this.estado.modoDios || this.fin) return;
+    this.invulnerable = true;
+    AudioRetro.dano();
+    this.hitstop(50);
+    this.estado.vida = Math.max(0, this.estado.vida - cant);
+    this.actualizarHUD();
+    this.cameras.main.shake(200, 0.018);
+    this.tate.setTint(0xf56565).setVelocity(this.tate.x < srcX ? -320 : 320, -280);
+
+    if (this.estado.vida <= 0) { this.terminar(false); return; }
+    this.time.delayedCall(950, () => { this.invulnerable = false; this.tate.clearTint(); });
+  }
+
+  terminar(victoria) {
+    this.fin = true;
+    const segs = Math.max(1, Math.round((this.time.now - this.tInicio) / 1000));
+    this.proyJefe.clear(true, true);
+    this.ondasJefe.clear(true, true);
+    this.pilaresJefe.clear(true, true);
+    if (victoria) {
+      const prev = localStorage.getItem(BEST_TIME_KEY);
+      if (!prev || segs < parseInt(prev, 10)) localStorage.setItem(BEST_TIME_KEY, String(segs));
+      AudioRetro.faseUp();
+      this.jefe.destroy();
+    }
+    this.time.delayedCall(1100, () => this.scene.start('EscenaResultado', { victoria, segs, estado: this.estado }));
+  }
+}
+
+// ==========================================
+// 8. ESCENA DE RESULTADO FINAL
+// ==========================================
+class EscenaResultado extends Phaser.Scene {
+  constructor() { super('EscenaResultado'); }
+  init(data) {
     this.victoria = data.victoria;
-    this.duracionSeg = data.duracionSeg || 0;
-    this.vidaRestante = data.vidaRestante || 0;
-    this.maxCombo = data.maxCombo || 0;
+    this.segs = data.segs || 0;
+    this.estado = data.estado || crearEstadoInicial();
   }
 
   create() {
@@ -1272,56 +1377,41 @@ class EscenaResultado extends Phaser.Scene {
     g.strokeRect(30, 25, 900, 490);
 
     if (this.victoria) {
-      const tate = this.add.sprite(430, 155, 'tate_0').setScale(2.3);
-      tate.play('tate_caminar');
-      this.add.image(530, 155, 'blanco').setScale(2.3).setFlipX(true);
+      const t = this.add.sprite(430, 160, 'tate_0').setScale(2.3);
+      t.play('tate_caminar');
+      this.add.image(530, 160, 'blanco').setScale(2.3).setFlipX(true);
 
-      let rango = 'B — GUARDIÁN DE LA CUMBRE';
-      if (this.vidaRestante === 6 && this.duracionSeg <= 95) rango = 'S+ — DIOS DE LA ESPADA SIN DAÑO';
-      else if (this.duracionSeg <= 105) rango = 'S — MAESTRO CELESTIAL';
-      else if (this.duracionSeg <= 140) rango = 'A — CABALLERO DE MIAUCERO';
-
-      this.add.text(480, 240, '¡JUICIO DIVINO CUMPLIDO!', {
+      this.add.text(480, 250, '¡JUICIO DIVINO CUMPLIDO!', {
         fontSize: '30px', fontStyle: 'bold', fill: '#f6e05e'
       }).setOrigin(0.5);
 
-      this.add.text(480, 282, `RANGO OBTENIDO: ${rango}`, {
-        fontSize: '15px', fontStyle: 'bold', fill: '#68d391'
-      }).setOrigin(0.5);
-
-      this.add.text(480, 342, [
-        `Tiempo de combate: ${this.duracionSeg} s   •   Combo Máximo: x${this.maxCombo}   •   Vida Restante: ${this.vidaRestante}/6 ♥`,
+      this.add.text(480, 320, [
+        `El Serafín de la Llama Azul ha caído en ${this.segs} segundos (Guardianes derrotados: ${this.estado.guardianesMuertos}/40).`,
         'La luz celestial se purifica y Tate se reúne por fin con su hermano Blanco.'
       ].join('\n'), {
         fontSize: '14px', fill: '#e2e8f0', align: 'center', lineSpacing: 8
       }).setOrigin(0.5);
     } else {
       this.add.sprite(480, 165, 'tate_0').setScale(2.3).setTint(0x718096);
-
       this.add.text(480, 255, 'TATE HA CAÍDO EN LA CUMBRE', {
         fontSize: '30px', fontStyle: 'bold', fill: '#f56565'
       }).setOrigin(0.5);
-
-      this.add.text(480, 325, 'Usa el Dash [X] para atravesar embestidas y pilares de luz, haz Pogo [↓ + Z]\nsobre las ondas de choque y mantén [Q] en las pausas para curarte.', {
+      this.add.text(480, 325, 'Puedes volver a Michilandia para forjar más tu Espada de Miaucero\no desafiar de nuevo al Serafín de la Llama Azul.', {
         fontSize: '14px', fill: '#cbd5e0', align: 'center', lineSpacing: 8
       }).setOrigin(0.5);
     }
 
-    const btn = this.add.rectangle(480, 435, 280, 46, 0x1a202c)
-      .setInteractive({ useHandCursor: true })
-      .setStrokeStyle(2, 0xf6e05e);
+    const btnJefe = this.add.rectangle(330, 435, 250, 46, 0x1a202c).setInteractive({ useHandCursor: true }).setStrokeStyle(2, 0xf6e05e);
+    this.add.text(330, 435, 'REINTENTAR SERAFÍN', { fontSize: '14px', fontStyle: 'bold', fill: '#f6e05e' }).setOrigin(0.5);
+    btnJefe.on('pointerdown', () => this.scene.start('ArenaJefeScene', { estado: this.estado }));
 
-    this.add.text(480, 435, 'VOLVER A INTENTAR', {
-      fontSize: '15px', fontStyle: 'bold', fill: '#f6e05e'
-    }).setOrigin(0.5);
-
-    btn.on('pointerdown', () => {
-      this.scene.start('ArenaJefeScene');
-    });
+    const btnMapa = this.add.rectangle(630, 435, 250, 46, 0x1a202c).setInteractive({ useHandCursor: true }).setStrokeStyle(2, 0x63b3ed);
+    this.add.text(630, 435, 'VOLVER A MICHILANDIA', { fontSize: '14px', fontStyle: 'bold', fill: '#63b3ed' }).setOrigin(0.5);
+    btnMapa.on('pointerdown', () => this.scene.start('MundoScene', { zona: 'michilandia', estado: this.estado }));
   }
 }
 
-const config = {
+new Phaser.Game({
   type: Phaser.AUTO,
   width: 960,
   height: 540,
@@ -1329,15 +1419,10 @@ const config = {
   backgroundColor: '#040508',
   physics: {
     default: 'arcade',
-    arcade: {
-      gravity: { y: 1250 },
-      debug: false
-    }
+    arcade: { gravity: { y: 1250 }, debug: false }
   },
-  scene: [EscenaInicio, ArenaJefeScene, EscenaResultado]
-};
-
-new Phaser.Game(config);
+  scene: [EscenaInicio, MundoScene, ArenaJefeScene, EscenaResultado]
+});
 </script>
 </body>
 </html>
