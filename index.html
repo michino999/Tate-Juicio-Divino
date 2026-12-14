@@ -31,7 +31,7 @@
 <body>
 <script>
 // ==========================================
-// 1. ACCESO DE CREADOR POR HASH SHA-256 (SIN CLAVE EN TEXTO PLANO)
+// 1. ACCESO DE CREADOR POR HASH SHA-256
 // ==========================================
 const DEV_KEY = 'tate_dev_session_v2';
 const DEV_HASH = 'c882d068f619645218a9729c9d209b4e1320d75243b2476a0b4a62f8c6c28b42';
@@ -56,7 +56,7 @@ function esCreador() {
 }
 
 // ==========================================
-// 2. SISTEMA DE GUARDADO AUTOMÁTICO Y BALANCE UNIFICADO
+// 2. SISTEMA DE GUARDADO AUTOMÁTICO Y BALANCE
 // ==========================================
 function crearEstadoInicial() {
   return {
@@ -71,7 +71,7 @@ function crearEstadoInicial() {
     atajos: { atajoAbismo: false, atajoEscalera: false },
     mapas: { michilandia: true, abismo: false, michiferno: false, escalera: false, cielo: false },
     guardianesMuertos: {},
-    sombra: null, // { zona, x, y, monedas }
+    sombra: null,
     modoDios: false
   };
 }
@@ -111,7 +111,7 @@ function calcularDanoRayo(estado) {
 }
 
 // ==========================================
-// 3. MOTOR DE AUDIO DINÁMICO POR ZONA (WEB AUDIO API)
+// 3. MOTOR DE AUDIO DINÁMICO POR ZONA
 // ==========================================
 const AudioRetro = {
   ctx: null,
@@ -289,7 +289,6 @@ function generarRecursos(scene) {
   g.fillStyle(0xffffff); g.fillRect(0, 0, 160, 4);
   g.generateTexture('bloqueSuelo', 160, 24); g.clear();
 
-  // Pinchos / Peligros ambientales
   g.fillStyle(0xe2e8f0);
   for (let x = 0; x < 96; x += 16) g.fillTriangle(x, 22, x + 8, 2, x + 16, 22);
   g.generateTexture('pinchos', 96, 22); g.clear();
@@ -382,7 +381,7 @@ const ZONAS = {
 };
 
 // ==========================================
-// 6. PANTALLA DE INICIO (CON CONTINUAR / NUEVA PARTIDA)
+// 6. PANTALLA DE INICIO
 // ==========================================
 class EscenaInicio extends Phaser.Scene {
   constructor() { super('EscenaInicio'); }
@@ -458,7 +457,7 @@ class EscenaInicio extends Phaser.Scene {
 }
 
 // ==========================================
-// 7. MUNDO INTERCONECTADO (2600x900 + PARALLAX + SOMBRA + MAPA)
+// 7. MUNDO INTERCONECTADO (2600x900)
 // ==========================================
 class MundoScene extends Phaser.Scene {
   constructor() { super('MundoScene'); }
@@ -474,7 +473,7 @@ class MundoScene extends Phaser.Scene {
   }
 
   create() {
-    this.input.addPointer(3); // Soporte multitoque real en móviles
+    this.input.addPointer(3);
     const cfg = ZONAS[this.zonaKey];
     this.cameras.main.setBackgroundColor(cfg.bg);
     AudioRetro.temaActual = this.zonaKey;
@@ -485,10 +484,8 @@ class MundoScene extends Phaser.Scene {
     this.physics.world.setBounds(0, 0, this.MUNDO_W, this.MUNDO_H);
     this.cameras.main.setBounds(0, 0, this.MUNDO_W, this.MUNDO_H);
 
-    // Fondos Parallax de 2 capas distintos por zona
     this.crearParallax(cfg);
 
-    // Suelo y plataformas únicas por zona
     this.plataformas = this.physics.add.staticGroup();
     for (let x = 80; x <= this.MUNDO_W; x += 160) {
       this.plataformas.create(x, 880, 'bloqueSuelo').setTint(cfg.tint);
@@ -497,21 +494,21 @@ class MundoScene extends Phaser.Scene {
       this.plataformas.create(px, py, 'bloqueSuelo').setScale(0.95, 0.75).refreshBody().setTint(cfg.tint);
     });
 
-    // Peligros ambientales (Pinchos / Lava)
     this.peligrosGrp = this.physics.add.staticGroup();
     cfg.peligros.forEach(([hx, hy]) => {
       const p = this.peligrosGrp.create(hx, hy, 'pinchos');
       if (this.zonaKey === 'michiferno') p.setTint(0xf56565);
     });
 
-    // Jugador: Tate
     const sx = this.spawnXCustom !== null ? this.spawnXCustom : (this.spawnDer ? this.MUNDO_W - 150 : 130);
     this.tate = this.physics.add.sprite(sx, 810, 'tate_0');
     this.tate.setCollideWorldBounds(true).body.setSize(24, 32);
     this.tate.setDepth(10);
     this.cameras.main.startFollow(this.tate, true, 0.12, 0.12);
 
-    this.mirandoDer = !this.spawnDer;
+    this.mirandoDer = this.spawnXCustom !== null ? (this.spawnXCustom < 1300) : !this.spawnDer;
+    this.tate.setFlipX(!this.mirandoDer);
+
     this.puedeAtacar = true;
     this.enDash = false;
     this.puedeDash = true;
@@ -524,6 +521,7 @@ class MundoScene extends Phaser.Scene {
     this.tactil = { izq: false, der: false, arr: false, abj: false, curar: false };
     this.tactilActivo = !this.sys.game.device.os.desktop;
 
+    this.auraCura = this.add.circle(this.tate.x, this.tate.y, 26, 0xffffff, 0).setDepth(9);
     this.espadaVis = this.add.sprite(this.tate.x, this.tate.y, 'espada_miaucero').setDepth(11).setVisible(false);
     this.arcoVis = this.add.sprite(this.tate.x, this.tate.y, 'arcoCorte').setDepth(11).setVisible(false);
 
@@ -546,7 +544,6 @@ class MundoScene extends Phaser.Scene {
     this.crearSombraSiExiste();
     this.crearPortalesYAtajos(cfg);
 
-    // Colisiones de combate
     this.physics.add.overlap(this.tate, this.enemigos, (t, e) => {
       if (e.active) this.recibirDano(1, e.x);
     });
@@ -577,7 +574,6 @@ class MundoScene extends Phaser.Scene {
   }
 
   crearParallax(cfg) {
-    // Capa lejana (scrollFactor 0.2)
     const far = this.add.graphics().setScrollFactor(0.2).setDepth(0);
     far.fillStyle(cfg.tint, 0.06);
     for (let x = 80; x < 1600; x += 220) {
@@ -586,32 +582,27 @@ class MundoScene extends Phaser.Scene {
       else if (this.zonaKey === 'escalera' || this.zonaKey === 'cielo') far.fillRect(x, 80, 50, 520);
       else far.fillRect(x, 220, 80, 380);
     }
-    // Capa media (scrollFactor 0.5)
     const mid = this.add.graphics().setScrollFactor(0.5).setDepth(1);
     mid.fillStyle(0xffffff, 0.035);
     for (let x = 140; x < 2000; x += 290) mid.fillRect(x, 140, 36, 700);
   }
 
   crearAldea() {
-    // NPC 1: Cartógrafo con diálogo interactivo
     this.add.sprite(520, 844, 'blanco').setTint(0x90cdf4);
     this.add.text(520, 795, '🗺️ CARTÓGRAFO [E]', {
       fontSize: '12px', fontStyle: 'bold', fill: '#90cdf4', stroke: '#000', strokeThickness: 3
     }).setOrigin(0.5);
 
-    // NPC 2: Herrero
     this.add.sprite(940, 844, 'tate_0').setTint(0xf6e05e);
     this.txtHerrero = this.add.text(940, 795, '⚔️ HERRERO [R]', {
       fontSize: '12px', fontStyle: 'bold', fill: '#f6e05e', stroke: '#000', strokeThickness: 3
     }).setOrigin(0.5);
 
-    // Fuente curativa
     this.add.rectangle(1360, 858, 95, 20, 0x63b3ed, 0.5).setStrokeStyle(2, 0xffffff);
     this.add.text(1360, 812, '✨ FUENTE DEL SANTUARIO', {
       fontSize: '11px', fill: '#bee3f8'
     }).setOrigin(0.5);
 
-    // Atajos desbloqueables desde el otro lado
     if (this.estado.atajos.atajoAbismo) {
       const pAb = this.physics.add.staticSprite(1780, 820, 'portalZona').setTint(0xb794f4);
       this.add.text(1780, 756, '⚡ ATAJO: EL ABISMO', { fontSize: '11px', fill: '#b794f4', stroke: '#000', strokeThickness: 3 }).setOrigin(0.5);
@@ -629,11 +620,10 @@ class MundoScene extends Phaser.Scene {
   }
 
   poblarZona(cfg) {
-    // 10 Guardianes Menores únicos con comportamientos variados (patrulla, persecución, salto, disparo)
     const tiposIA = ['patrulla', 'perseguidor', 'saltador', 'tirador'];
     for (let i = 0; i < 10; i++) {
       const id = `${this.zonaKey}_${i}`;
-      if (this.estado.guardianesMuertos[id]) continue; // Ya derrotado permanentemente
+      if (this.estado.guardianesMuertos[id]) continue;
 
       const ene = this.enemigos.create(380 + i * 175, 810, 'guardian_menor');
       ene.setCollideWorldBounds(true).setTint(cfg.color);
@@ -646,7 +636,6 @@ class MundoScene extends Phaser.Scene {
       ene.iaTimer = Phaser.Math.Between(0, 1200);
     }
 
-    // Jefe Guardián único de la Zona
     if (!this.estado.sellos[cfg.idx]) {
       const jefe = this.enemigos.create(2240, 790, 'jefe_zona');
       jefe.setCollideWorldBounds(true).setTint(cfg.color).setScale(1.35);
@@ -660,7 +649,6 @@ class MundoScene extends Phaser.Scene {
       jefe.dir = -1;
       jefe.atkTimer = 0;
 
-      // Barra de vida visible sobre el Jefe de Zona
       jefe.barBg = this.add.rectangle(jefe.x, jefe.y - 54, 124, 10, 0x11151f).setStrokeStyle(1, 0xf6e05e).setDepth(15);
       jefe.barFill = this.add.rectangle(jefe.x - 60, jefe.y - 54, 120, 6, cfg.color).setOrigin(0, 0.5).setDepth(16);
       jefe.txtNombre = this.add.text(jefe.x, jefe.y - 68, cfg.jefe, {
@@ -712,7 +700,6 @@ class MundoScene extends Phaser.Scene {
       });
     }
 
-    // Palancas de atajo hacia Michilandia (en Abismo y Escalera)
     if (this.zonaKey === 'abismo' || this.zonaKey === 'escalera') {
       const keyAtajo = this.zonaKey === 'abismo' ? 'atajoAbismo' : 'atajoEscalera';
       this.palancaObj = this.add.sprite(2050, 845, 'palancaAtajo').setTint(this.estado.atajos[keyAtajo] ? 0x68d391 : 0xf6e05e);
@@ -734,7 +721,6 @@ class MundoScene extends Phaser.Scene {
       fontSize: '13px', fontStyle: 'bold', fill: '#f6e05e', stroke: '#000', strokeThickness: 3
     }).setOrigin(0.5));
 
-    // Botones superiores de Mapa y Silenciar Audio
     const btnMapa = fix(this.add.rectangle(835, 24, 72, 28, 0x1a202c).setInteractive({ useHandCursor: true }).setStrokeStyle(1, 0x63b3ed));
     fix(this.add.text(835, 24, '🗺️ MAPA', { fontSize: '10px', fontStyle: 'bold', fill: '#90cdf4' }).setOrigin(0.5));
     btnMapa.on('pointerdown', () => this.alternarMapa());
@@ -746,7 +732,6 @@ class MundoScene extends Phaser.Scene {
       this.txtAudio.setText(m ? '🔇 OFF' : '🔊 ON');
     });
 
-    // Caja de diálogo inferior estilo RPG / Hollow Knight
     this.cajaDialogo = fix(this.add.rectangle(480, 495, 760, 52, 0x090d16, 0.92).setStrokeStyle(2, 0xf6e05e).setVisible(false));
     this.txtDialogo = fix(this.add.text(480, 495, '', {
       fontSize: '12px', fill: '#f7fafc', align: 'center', wordWrap: { width: 730 }
@@ -843,7 +828,7 @@ class MundoScene extends Phaser.Scene {
     this.cajaDialogo.setVisible(true);
     this.txtDialogo.setText(texto).setVisible(true);
     this.time.delayedCall(2600, () => {
-      if (this.cajaDialogo) {
+      if (this.cajaDialogo && this.cajaDialogo.scene) {
         this.cajaDialogo.setVisible(false);
         this.txtDialogo.setVisible(false);
       }
@@ -938,7 +923,6 @@ class MundoScene extends Phaser.Scene {
       this.interactuarContextual();
     }
 
-    // Fuente curativa en Michilandia
     if (ZONAS[this.zonaKey].aldea && Math.abs(this.tate.x - 1360) < 55 && (this.estado.vida < this.estado.vidaMax || this.estado.alma < 100)) {
       this.estado.vida = this.estado.vidaMax;
       this.estado.alma = 100;
@@ -948,7 +932,6 @@ class MundoScene extends Phaser.Scene {
       this.dialogar('✨ La Fuente del Santuario ha restaurado tu Vida y tu Alma.');
     }
 
-    // IA diferenciada de Guardianes Menores y de los 4 Jefes de Zona
     this.enemigos.children.iterate(e => {
       if (!e || !e.active) return;
       if (!e.esJefe) {
@@ -969,7 +952,6 @@ class MundoScene extends Phaser.Scene {
           e.setVelocityX(e.dir * 95);
         }
       } else {
-        // Actualizar barra de vida del Jefe de Zona
         if (e.barBg) {
           e.barBg.setPosition(e.x, e.y - 54);
           e.barFill.setPosition(e.x - 60, e.y - 54).width = Math.max(0, (e.hp / e.hpMax) * 120);
@@ -986,21 +968,20 @@ class MundoScene extends Phaser.Scene {
             if (!e.active) return;
             e.clearTint();
             e.setTint(ZONAS[this.zonaKey].color);
-            // Cada uno de los 4 Jefes de Zona tiene un ataque distinto
-            if (e.idx === 0) { // Abismo: Embestida sombría
+            if (e.idx === 0) {
               e.setVelocityX(d * 440);
               this.time.delayedCall(550, () => { if (e.active) e.setVelocityX(0); });
-            } else if (e.idx === 1) { // Michiferno: Ráfaga de 3 bolas de fuego
+            } else if (e.idx === 1) {
               [-0.22, 0, 0.22].forEach(ang => {
                 const o = this.proyEne.create(e.x, e.y, 'orbeAzul').setTint(0xf56565);
                 this.physics.velocityFromRotation(d > 0 ? ang : Math.PI - ang, 340, o.body.velocity);
                 this.time.delayedCall(1800, () => { if (o.active) o.destroy(); });
               });
-            } else if (e.idx === 2) { // Escalera: Salto aéreo + orbe descendente
+            } else if (e.idx === 2) {
               e.setVelocity(d * 220, -620);
               const o = this.proyEne.create(this.tate.x, e.y - 180, 'lanzaCielo').setVelocityY(360);
               this.time.delayedCall(1800, () => { if (o.active) o.destroy(); });
-            } else { // Cielo: Nova de 6 orbes dorados
+            } else {
               for (let k = 0; k < 6; k++) {
                 const a = (Math.PI * 2 / 6) * k;
                 const o = this.proyEne.create(e.x, e.y, 'orbeAzul').setTint(0xf6e05e);
@@ -1013,7 +994,6 @@ class MundoScene extends Phaser.Scene {
       }
     });
 
-    // Movimiento, salto variable, doble salto, Coyote Time, Dash y Combate
     const izq = this.cursors.left.isDown || this.keys.A.isDown || this.tactil.izq;
     const der = this.cursors.right.isDown || this.keys.D.isDown || this.tactil.der;
     const arr = this.cursors.up.isDown || this.keys.W.isDown || this.tactil.arr;
@@ -1030,12 +1010,15 @@ class MundoScene extends Phaser.Scene {
     }
     this.jumpBuf = jumpDown ? 120 : Math.max(0, this.jumpBuf - delta);
 
-    // Curar [Q / H]
+    this.auraCura.setPosition(this.tate.x, this.tate.y);
     if ((this.keys.Q.isDown || this.keys.H.isDown || this.tactil.curar) && suelo && !this.enDash && this.estado.alma >= 33 && this.estado.vida < this.estado.vidaMax) {
       this.tate.setVelocityX(0);
       this.tiempoCurando += delta;
+      const pct = Math.min(1, this.tiempoCurando / 1000);
+      this.auraCura.setAlpha(0.25 + pct * 0.45).setScale(0.6 + pct * 0.7);
       if (this.tiempoCurando >= 1000) {
         this.tiempoCurando = 0;
+        this.auraCura.setAlpha(0);
         this.estado.alma -= 33;
         this.estado.vida++;
         AudioRetro.curar();
@@ -1046,6 +1029,7 @@ class MundoScene extends Phaser.Scene {
       return;
     } else {
       this.tiempoCurando = 0;
+      this.auraCura.setAlpha(0);
     }
 
     if ((Phaser.Input.Keyboard.JustDown(this.keys.X) || Phaser.Input.Keyboard.JustDown(this.keys.SHIFT)) && this.estado.habilidades.dash && this.puedeDash && !this.enDash) {
@@ -1129,7 +1113,6 @@ class MundoScene extends Phaser.Scene {
     this.espadaVis.setPosition(hx, hy).setRotation(ang).setVisible(true);
     this.arcoVis.setPosition(hx, hy).setRotation(ang).setVisible(true);
 
-    // Recuperar monedas golpeando tu Sombra estilo Hollow Knight
     if (this.sombraSprite && this.sombraSprite.active && Phaser.Math.Distance.Between(hx, hy, this.sombraSprite.x, this.sombraSprite.y) < 76) {
       const rec = this.estado.sombra.monedas;
       this.estado.monedas += rec;
@@ -1227,7 +1210,6 @@ class MundoScene extends Phaser.Scene {
     this.tate.setTint(0xf56565).setVelocity(this.tate.x < srcX ? -280 : 280, -250);
 
     if (this.estado.vida <= 0) {
-      // Penalización estilo Hollow Knight: deja tu Sombra con tus monedas donde caíste
       if (this.estado.monedas > 0) {
         this.estado.sombra = {
           zona: this.zonaKey,
@@ -1256,7 +1238,7 @@ class MundoScene extends Phaser.Scene {
 }
 
 // ==========================================
-// 8. ARENA FINAL: SERAFÍN DE LA LLAMA AZUL (CON CONTROLES TÁCTILES + HITBOX PRECISA)
+// 8. ARENA FINAL: SERAFÍN DE LA LLAMA AZUL
 // ==========================================
 class ArenaJefeScene extends Phaser.Scene {
   constructor() { super('ArenaJefeScene'); }
@@ -1306,10 +1288,10 @@ class ArenaJefeScene extends Phaser.Scene {
     this.tate.setCollideWorldBounds(true).body.setSize(24, 32);
     this.tate.setDepth(8);
 
+    this.auraCura = this.add.circle(this.tate.x, this.tate.y, 26, 0xffffff, 0).setDepth(7);
     this.espadaVis = this.add.sprite(this.tate.x, this.tate.y, 'espada_miaucero').setDepth(9).setVisible(false);
     this.arcoVis = this.add.sprite(this.tate.x, this.tate.y, 'arcoCorte').setDepth(9).setVisible(false);
 
-    // Hitbox ajustada exactamente al cuerpo del Serafín (54x76)
     this.jefe = this.physics.add.sprite(740, 415, 'serafin_0');
     this.jefe.play('serafin_anim');
     this.jefe.setCollideWorldBounds(true).body.setSize(54, 76);
@@ -1485,6 +1467,7 @@ class ArenaJefeScene extends Phaser.Scene {
     }
 
     this.aura.setPosition(this.jefe.x, this.jefe.y);
+    this.auraCura.setPosition(this.tate.x, this.tate.y);
 
     const izq = this.cursors.left.isDown || this.keys.A.isDown || this.tactil.izq;
     const der = this.cursors.right.isDown || this.keys.D.isDown || this.tactil.der;
@@ -1501,8 +1484,11 @@ class ArenaJefeScene extends Phaser.Scene {
     if ((this.keys.Q.isDown || this.keys.H.isDown || this.tactil.curar) && suelo && !this.enDash && this.estado.alma >= 33 && this.estado.vida < this.estado.vidaMax) {
       this.tate.setVelocityX(0);
       this.tiempoCurando += delta;
+      const pct = Math.min(1, this.tiempoCurando / 1000);
+      this.auraCura.setAlpha(0.25 + pct * 0.45).setScale(0.6 + pct * 0.7);
       if (this.tiempoCurando >= 1000) {
         this.tiempoCurando = 0;
+        this.auraCura.setAlpha(0);
         this.estado.alma -= 33;
         this.estado.vida++;
         AudioRetro.curar();
@@ -1511,6 +1497,7 @@ class ArenaJefeScene extends Phaser.Scene {
       return;
     } else {
       this.tiempoCurando = 0;
+      this.auraCura.setAlpha(0);
     }
 
     if ((Phaser.Input.Keyboard.JustDown(this.keys.X) || Phaser.Input.Keyboard.JustDown(this.keys.SHIFT)) && this.puedeDash && !this.enDash) {
@@ -1670,7 +1657,7 @@ class ArenaJefeScene extends Phaser.Scene {
   liberarOndas() {
     this.cameras.main.shake(150, 0.012);
     [-1, 1].forEach(d => {
-      const o = this.ondasJefe.create(this.jefe.x + dir * 30, this.SUELO_Y - 21, 'ondaChoque').setVelocityX(d * (330 + this.jefe.fase * 32));
+      const o = this.ondasJefe.create(this.jefe.x + d * 30, this.SUELO_Y - 21, 'ondaChoque').setVelocityX(d * (330 + this.jefe.fase * 32));
       this.time.delayedCall(2400, () => { if (o.active) o.destroy(); });
     });
   }
