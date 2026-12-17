@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Tate: Juicio Divino — Mapa, Amuletos y Juicio Imposible</title>
+  <title>Tate: Juicio Divino — Plano Fiel del Santuario</title>
   <script src="https://cdn.jsdelivr.net/npm/phaser@3.80.1/dist/phaser.min.js"></script>
   <style>
     * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
@@ -33,10 +33,10 @@
 // ==========================================
 // 1. ACCESO DE CREADOR POR HASH SHA-256
 // ==========================================
-const DEV_KEY = 'tate_dev_session_v3';
+const DEV_KEY = 'tate_dev_session_v4';
 const DEV_HASH = 'c882d068f619645218a9729c9d209b4e1320d75243b2476a0b4a62f8c6c28b42';
-const SAVE_KEY = 'tate_juicio_save_v3';
-const BEST_TIME_KEY = 'tate_juicio_best_time_v3';
+const SAVE_KEY = 'tate_juicio_save_v4';
+const BEST_TIME_KEY = 'tate_juicio_best_time_v4';
 
 (async function verificarAccesoHash() {
   const p = new URLSearchParams(window.location.search);
@@ -85,7 +85,6 @@ const AMULETOS_INFO = {
   }
 };
 
-// Combinación exacta necesaria para romper el Velo Imposible del Serafín Supremo
 const COMBINACION_IMPOSIBLE = ['filoAstral', 'chispaArcana', 'pasoViento'];
 
 function crearEstadoInicial() {
@@ -99,7 +98,7 @@ function crearEstadoInicial() {
     sellos: [false, false, false, false],
     habilidades: { dash: false, pogo: false, rayo: false, dobleSalto: false, tormenta: false },
     atajos: { atajoAbismo: false, atajoEscalera: false },
-    mapas: { michilandia: true, abismo: false, michiferno: false, escalera: false, cielo: false },
+    mapas: { michilandia: true, abismo: true, michiferno: true, escalera: true, cielo: true },
     amuletosEquipados: ['filoAstral'],
     ranurasMax: 3,
     guardianesMuertos: {},
@@ -320,7 +319,6 @@ function generarRecursos(scene) {
     'KWWKRRRRRRRRKWWK','.KWWKKKKKKKKWWK.','..KKWWWWWWWWKK..','....KK....KK....'
   ], { K: 0x0b0d12, W: 0xe2e8f0, R: 0xf56565 }, 2);
 
-  // 4 siluetas distintas de Jefes de Zona
   mkSprite(scene, 'jefe_abismo', [
     '.....KKKKKKKKKK.....','...KKPPPPPPPPPPKK...','.KKPPKKKKKKKKKKPPKK.',
     '.KPPKKWWWWWWWWKKPPK.','.KPPKKKKKKKKKKKKPPK.',
@@ -418,7 +416,140 @@ function generarRecursos(scene) {
 }
 
 // ==========================================
-// 5. MAPA EN COORDENADAS FIJAS DE CUADRÍCULA (GRID = 40)
+// 5. TRAZO ARQUITECTÓNICO FIEL AL MAPA EN PAPEL
+// ==========================================
+// Dibuja la ciudadela con cúpulas arriba, terrazas escalonadas,
+// franja central de aldea/casas, red de cuartos y pasillos debajo,
+// y las dos grandes cuevas rocosas inferiores.
+function dibujarMapaArquitectonico(g, ox, oy, w, h, opts = {}) {
+  const linea = opts.linea || 0xe2e8f0;
+  const suave = opts.suave || 0x718096;
+  const relleno = opts.relleno || 0x1a202c;
+  const cueva = opts.cueva || 0x2d3748;
+  const destacarZona = opts.destacarZona || null;
+
+  const px = (nx) => ox + nx * w;
+  const py = (ny) => oy + ny * h;
+
+  // Cuadrícula sutil de fondo tipo hoja milimétrica
+  g.lineStyle(1, suave, 0.14);
+  const pasosX = 26;
+  const pasosY = 20;
+  for (let i = 1; i < pasosX; i++) {
+    const x = ox + (w / pasosX) * i;
+    g.lineBetween(x, oy, x, oy + h);
+  }
+  for (let j = 1; j < pasosY; j++) {
+    const y = oy + (h / pasosY) * j;
+    g.lineBetween(ox, y, ox + w, y);
+  }
+
+  // 1. CIUDADELA SUPERIOR (Cielo / Cumbre: ny 0.04 -> 0.25)
+  const cx = px(0.5);
+  g.lineStyle(2, destacarZona === 'cielo' ? 0xf6e05e : linea, 0.95);
+  // Cúpula central grande
+  g.strokeCircle(cx, py(0.125), w * 0.055);
+  g.strokeRect(cx - w * 0.085, py(0.125), w * 0.17, h * 0.11);
+  // Torres laterales y cúpulas menores
+  [-0.17, -0.11, 0.11, 0.17].forEach((dx, idx) => {
+    const tx = cx + dx * w;
+    const topY = py(idx === 1 || idx === 2 ? 0.145 : 0.17);
+    g.strokeCircle(tx, topY, w * 0.022);
+    g.strokeRect(tx - w * 0.028, topY, w * 0.056, py(0.24) - topY);
+  });
+  // Alas horizontales de la ciudadela superior
+  g.strokeRect(px(0.24), py(0.18), w * 0.13, h * 0.065);
+  g.strokeRect(px(0.63), py(0.18), w * 0.13, h * 0.065);
+  g.strokeRect(px(0.16), py(0.21), w * 0.08, h * 0.045);
+  g.strokeRect(px(0.76), py(0.21), w * 0.08, h * 0.045);
+
+  // 2. TERRAZAS Y PASARELAS INTERMEDIAS (Escalera al Cielo: ny 0.25 -> 0.44)
+  g.lineStyle(1.8, destacarZona === 'escalera' ? 0x63b3ed : linea, 0.88);
+  const nivelesEscalera = [0.27, 0.33, 0.39];
+  nivelesEscalera.forEach((ny, idx) => {
+    const padL = 0.14 + idx * 0.02;
+    const ancho = 0.72 - idx * 0.04;
+    g.strokeRect(px(padL), py(ny), w * ancho, h * 0.045);
+    // Pilares y cuartos intermedios
+    for (let k = 0; k < 5; k++) {
+      const qx = px(padL + (ancho / 5) * k + 0.01);
+      g.strokeRect(qx, py(ny + 0.006), w * (ancho / 5 - 0.02), h * 0.032);
+    }
+  });
+  // Eje vertical central conectando arriba y abajo
+  g.lineStyle(2, linea, 0.75);
+  g.strokeRect(cx - w * 0.022, py(0.125), w * 0.044, h * 0.56);
+
+  // 3. FRANJA CENTRAL DE CASAS Y CRUCES (Michilandia: ny 0.44 -> 0.58)
+  g.lineStyle(2, destacarZona === 'michilandia' ? 0x68d391 : linea, 0.95);
+  g.strokeRect(px(0.10), py(0.45), w * 0.80, h * 0.12);
+  // Casas, tejados y patios densos en el centro
+  for (let i = 0; i < 14; i++) {
+    const bx = px(0.13 + i * 0.052);
+    const by = py(0.475 + (i % 3) * 0.022);
+    const bw = w * 0.038;
+    const bh = h * 0.045;
+    g.strokeRect(bx, by, bw, bh);
+    // Pequeño triángulo de tejado
+    g.lineBetween(bx - 2, by, bx + bw * 0.5, by - h * 0.015);
+    g.lineBetween(bx + bw * 0.5, by - h * 0.015, bx + bw + 2, by);
+  }
+
+  // 4. RED DE CUARTOS Y GALERÍAS SUBTERRÁNEAS (Michiferno / Pasillos: ny 0.59 -> 0.75)
+  g.lineStyle(1.8, destacarZona === 'michiferno' ? 0xf56565 : linea, 0.9);
+  g.strokeRect(px(0.14), py(0.60), w * 0.72, h * 0.14);
+  const filasCuartos = [0.61, 0.655, 0.70];
+  filasCuartos.forEach((ry, rIdx) => {
+    for (let c = 0; c < 8; c++) {
+      const qx = px(0.155 + c * 0.086);
+      const qw = w * (0.068 + ((c + rIdx) % 2) * 0.008);
+      g.strokeRect(qx, py(ry), qw, h * 0.032);
+      // Conexiones horizontales entre cámaras
+      if (c < 7) {
+        g.lineBetween(qx + qw, py(ry + 0.016), qx + qw + w * 0.015, py(ry + 0.016));
+      }
+    }
+  });
+
+  // 5. DOS GRANDES CUEVAS INFERIORES (El Abismo: izquierda y derecha, ny 0.77 -> 0.96)
+  g.lineStyle(2, destacarZona === 'abismo' ? 0xb794f4 : linea, 0.95);
+  const dibujarCuevaCompleja = (x0, y0, cw, ch, invertir) => {
+    g.strokeRect(x0, y0, cw, ch);
+    // Masas rocosas interiores sombreadas como en tu dibujo a lápiz
+    g.fillStyle(relleno, 0.55);
+    g.lineStyle(1.5, cueva, 0.9);
+    const rocas = invertir
+      ? [
+          [0.10, 0.15, 0.24, 0.18], [0.42, 0.12, 0.22, 0.16], [0.70, 0.18, 0.20, 0.20],
+          [0.14, 0.45, 0.20, 0.22], [0.40, 0.42, 0.26, 0.18], [0.72, 0.48, 0.18, 0.24],
+          [0.12, 0.75, 0.28, 0.16], [0.48, 0.72, 0.34, 0.18]
+        ]
+      : [
+          [0.08, 0.14, 0.22, 0.19], [0.36, 0.16, 0.25, 0.17], [0.68, 0.12, 0.22, 0.21],
+          [0.12, 0.44, 0.26, 0.20], [0.44, 0.46, 0.22, 0.22], [0.72, 0.45, 0.18, 0.19],
+          [0.15, 0.74, 0.30, 0.17], [0.52, 0.75, 0.32, 0.16]
+        ];
+    rocas.forEach(([rx, ry, rw, rh]) => {
+      const x = x0 + rx * cw;
+      const y = y0 + ry * ch;
+      const rWidth = rw * cw;
+      const rHeight = rh * ch;
+      g.fillRect(x, y, rWidth, rHeight);
+      g.strokeRect(x, y, rWidth, rHeight);
+    });
+    // Pasarelas / puentes diagonales entre rocas
+    g.lineStyle(2, linea, 0.85);
+    g.lineBetween(x0 + cw * 0.32, y0 + ch * 0.32, x0 + cw * 0.44, y0 + ch * 0.44);
+    g.lineBetween(x0 + cw * 0.62, y0 + ch * 0.35, x0 + cw * 0.72, y0 + ch * 0.48);
+    g.lineBetween(x0 + cw * 0.36, y0 + ch * 0.66, x0 + cw * 0.50, y0 + ch * 0.76);
+  };
+
+  dibujarCuevaCompleja(px(0.08), py(0.77), w * 0.39, h * 0.19, false);
+  dibujarCuevaCompleja(px(0.53), py(0.77), w * 0.39, h * 0.19, true);
+}
+
+// ==========================================
+// 6. COORDENADAS FIJAS DE CUADRÍCULA (GRID = 40)
 // ==========================================
 const GRID = 40;
 const gxy = (col, fila) => [col * GRID, fila * GRID];
@@ -485,7 +616,7 @@ const ZONAS = {
 };
 
 // ==========================================
-// 6. PANTALLA DE INICIO
+// 7. PANTALLA DE INICIO
 // ==========================================
 class EscenaInicio extends Phaser.Scene {
   constructor() { super('EscenaInicio'); }
@@ -561,7 +692,7 @@ class EscenaInicio extends Phaser.Scene {
 }
 
 // ==========================================
-// 7. MUNDO INTERCONECTADO (2600x900)
+// 8. MUNDO INTERCONECTADO (2600x900)
 // ==========================================
 class MundoScene extends Phaser.Scene {
   constructor() { super('MundoScene'); }
@@ -689,17 +820,23 @@ class MundoScene extends Phaser.Scene {
   }
 
   crearParallax(cfg) {
-    const far = this.add.graphics().setScrollFactor(0.2).setDepth(0);
-    far.fillStyle(cfg.tint, 0.06);
-    for (let x = 80; x < 1600; x += 220) {
-      if (this.zonaKey === 'abismo') far.fillTriangle(x, 600, x + 60, 120, x + 120, 600);
-      else if (this.zonaKey === 'michiferno') far.fillCircle(x + 50, 320, 75);
-      else if (this.zonaKey === 'escalera' || this.zonaKey === 'cielo') far.fillRect(x, 80, 50, 520);
-      else far.fillRect(x, 220, 80, 380);
+    const far = this.add.graphics().setScrollFactor(0.15).setDepth(0);
+    far.fillStyle(cfg.tint, 0.05);
+    for (let x = 80; x < 1600; x += 240) {
+      far.fillRect(x, 120, 90, 620);
+      far.fillCircle(x + 45, 120, 45);
     }
-    const mid = this.add.graphics().setScrollFactor(0.5).setDepth(1);
-    mid.fillStyle(0xffffff, 0.035);
-    for (let x = 140; x < 2000; x += 290) mid.fillRect(x, 140, 36, 700);
+
+    // Silueta arquitectónica del plano en el fondo del mundo
+    const planoBg = this.add.graphics().setScrollFactor(0.35).setDepth(1);
+    dibujarMapaArquitectonico(planoBg, 80, 90, 1320, 680, {
+      linea: cfg.tint,
+      suave: cfg.tint,
+      relleno: 0x0b0f17,
+      cueva: cfg.tint,
+      destacarZona: this.zonaKey
+    });
+    planoBg.setAlpha(0.24);
   }
 
   crearAldea() {
@@ -709,7 +846,7 @@ class MundoScene extends Phaser.Scene {
     }).setOrigin(0.5);
 
     this.add.sprite(940, 844, 'tate_0').setTint(0xf6e05e);
-    this.add.text(940, 795, '⚔️ HERRERO [R]', {
+    this.txtHerrero = this.add.text(940, 795, '⚔️ HERRERO [R]', {
       fontSize: '12px', fontStyle: 'bold', fill: '#f6e05e', stroke: '#000', strokeThickness: 3
     }).setOrigin(0.5);
 
@@ -861,42 +998,38 @@ class MundoScene extends Phaser.Scene {
 
   crearModalMapa() {
     this.modalMapa = this.add.container(0, 0).setScrollFactor(0).setDepth(50).setVisible(false);
-    const fondo = this.add.rectangle(480, 270, 740, 380, 0x060913, 0.96).setStrokeStyle(3, 0xf6e05e);
-    const titulo = this.add.text(480, 110, '🗺️ MAPA DEL SANTUARIO CELESTIAL', {
-      fontSize: '20px', fontStyle: 'bold', fill: '#f6e05e'
-    }).setOrigin(0.5);
-    this.modalMapa.add([fondo, titulo]);
-
-    const nodos = [
-      { key: 'michilandia', x: 200, y: 270, label: 'MICHILANDIA\n(Aldea Base)', col: 0x48bb78 },
-      { key: 'abismo', x: 340, y: 340, label: 'EL ABISMO\n(Sello 1)', col: 0xb794f4 },
-      { key: 'michiferno', x: 480, y: 340, label: 'MICHIFERNO\n(Sello 2)', col: 0xf56565 },
-      { key: 'escalera', x: 620, y: 260, label: 'ESCALERA\n(Sello 3)', col: 0x63b3ed },
-      { key: 'cielo', x: 750, y: 190, label: 'CIELO + SERAFÍN\n(Sello 4)', col: 0xf6e05e }
-    ];
-
-    const lineas = this.add.graphics();
-    lineas.lineStyle(3, 0x4a5568);
-    lineas.lineBetween(200, 270, 340, 340);
-    lineas.lineBetween(340, 340, 480, 340);
-    lineas.lineBetween(480, 340, 620, 260);
-    lineas.lineBetween(620, 260, 750, 190);
-    this.modalMapa.add(lineas);
-
-    nodos.forEach(n => {
-      const comprado = this.estado.mapas[n.key];
-      const box = this.add.rectangle(n.x, n.y, 118, 54, comprado ? 0x1a202c : 0x0d1117)
-        .setStrokeStyle(2, n.key === this.zonaKey ? 0xffffff : (comprado ? n.col : 0x2d3748));
-      const txt = this.add.text(n.x, n.y, comprado ? (n.key === this.zonaKey ? `📍 ${n.label}` : n.label) : '???\n(Sin Mapa)', {
-        fontSize: '10px', fontStyle: 'bold', fill: comprado ? '#f7fafc' : '#718096', align: 'center'
-      }).setOrigin(0.5);
-      this.modalMapa.add([box, txt]);
+    const fondo = this.add.rectangle(480, 270, 880, 468, 0x060913, 0.98).setStrokeStyle(3, 0xf6e05e);
+    const plano = this.add.graphics();
+    dibujarMapaArquitectonico(plano, 70, 62, 620, 412, {
+      linea: 0xe2e8f0,
+      suave: 0x718096,
+      relleno: 0x1a202c,
+      cueva: 0x4a5568,
+      destacarZona: this.zonaKey
     });
 
-    const cerrar = this.add.text(480, 425, 'Pulsa [Tab] o toca [🗺️ MAPA] para cerrar', {
-      fontSize: '12px', fill: '#90cdf4'
+    const titulo = this.add.text(795, 86, '🗺️ PLANO DEL\nSANTUARIO', {
+      fontSize: '16px', fontStyle: 'bold', fill: '#f6e05e', align: 'center'
     }).setOrigin(0.5);
-    this.modalMapa.add(cerrar);
+
+    const leyenda = this.add.text(795, 225, [
+      '▲ Cumbre / Cielo',
+      '═ Terrazas / Escalera',
+      '⌂ Aldea / Michilandia',
+      '▦ Galerías / Michiferno',
+      '⛰ Cuevas / Abismo',
+      '',
+      `Zona actual:`,
+      `• ${ZONAS[this.zonaKey].corto}`
+    ].join('\n'), {
+      fontSize: '11px', fill: '#e2e8f0', align: 'center', lineSpacing: 5
+    }).setOrigin(0.5);
+
+    const cerrar = this.add.text(795, 442, '[Tab] o [🗺️ MAPA]\npara cerrar', {
+      fontSize: '11px', fill: '#90cdf4', align: 'center'
+    }).setOrigin(0.5);
+
+    this.modalMapa.add([fondo, plano, titulo, leyenda, cerrar]);
   }
 
   crearModalAmuletos() {
@@ -1451,7 +1584,7 @@ class MundoScene extends Phaser.Scene {
 }
 
 // ==========================================
-// 8. ARENA FINAL + PELEA IMPOSIBLE (COMBINACIÓN PERFECTA)
+// 9. ARENA FINAL + PELEA IMPOSIBLE
 // ==========================================
 class ArenaJefeScene extends Phaser.Scene {
   constructor() { super('ArenaJefeScene'); }
@@ -1490,10 +1623,7 @@ class ArenaJefeScene extends Phaser.Scene {
     this.tInicio = this.time.now;
     this.tactil = { izq: false, der: false, arr: false, abj: false, curar: false };
     this.tactilActivo = !this.sys.game.device.os.desktop;
-
-    // En la pelea imposible, el Serafín exige la combinación exacta de amuletos y encadenar golpes + magia
     this.comboPerfecto = 0;
-    this.ventanaExigida = false;
 
     const bg = this.add.graphics();
     bg.fillStyle(0x0d1322, 0.92);
@@ -1937,7 +2067,6 @@ class ArenaJefeScene extends Phaser.Scene {
         this.avisar('⛔ Velo Imposible: Necesitas Filo Astral + Chispa Arcana + Paso del Viento', '#f56565');
         return;
       }
-      // Secuencia de combinación perfecta: 1) Espada, 2) Pogo, 3) Magia (Rayo o Tormenta)
       const esperado = ['espada', 'pogo', 'magia'][this.comboPerfecto];
       if (tipoGolpe === esperado) {
         this.comboPerfecto++;
@@ -2013,7 +2142,7 @@ class ArenaJefeScene extends Phaser.Scene {
 }
 
 // ==========================================
-// 9. ESCENA DE RESULTADO FINAL
+// 10. ESCENA DE RESULTADO FINAL
 // ==========================================
 class EscenaResultado extends Phaser.Scene {
   constructor() { super('EscenaResultado'); }
