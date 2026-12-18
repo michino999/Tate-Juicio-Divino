@@ -33,10 +33,10 @@
 // ==========================================
 // 1. ACCESO DE CREADOR POR HASH SHA-256
 // ==========================================
-const DEV_KEY = 'tate_dev_session_v5';
+const DEV_KEY = 'tate_dev_session_v6';
 const DEV_HASH = 'c882d068f619645218a9729c9d209b4e1320d75243b2476a0b4a62f8c6c28b42';
-const SAVE_KEY = 'tate_juicio_save_v5';
-const BEST_TIME_KEY = 'tate_juicio_best_time_v5';
+const SAVE_KEY = 'tate_juicio_save_v6';
+const BEST_TIME_KEY = 'tate_juicio_best_time_v6';
 
 (async function verificarAccesoHash() {
   const p = new URLSearchParams(window.location.search);
@@ -422,7 +422,6 @@ function dibujarMapaCuadriculado(g, ox, oy, w, h, zonaActual) {
   const px = (nx) => ox + nx * w;
   const py = (ny) => oy + ny * h;
 
-  // Hoja cuadriculada clara
   g.fillStyle(0xeef1f6, 1);
   g.fillRect(ox, oy, w, h);
 
@@ -441,7 +440,6 @@ function dibujarMapaCuadriculado(g, ox, oy, w, h, zonaActual) {
   g.lineStyle(2, 0x1f2933, 0.95);
   const cx = px(0.5);
 
-  // Cúpula y torres superiores (Cielo)
   g.strokeCircle(cx, py(0.11), w * 0.055);
   g.strokeRect(cx - w * 0.085, py(0.11), w * 0.17, h * 0.115);
   [-0.17, -0.11, 0.11, 0.17].forEach((dx, idx) => {
@@ -453,7 +451,6 @@ function dibujarMapaCuadriculado(g, ox, oy, w, h, zonaActual) {
   g.strokeRect(px(0.24), py(0.175), w * 0.13, h * 0.06);
   g.strokeRect(px(0.63), py(0.175), w * 0.13, h * 0.06);
 
-  // Terrazas escalonadas (Escalera al Cielo)
   [0.255, 0.315, 0.375].forEach((ny, idx) => {
     const padL = 0.14 + idx * 0.02;
     const ancho = 0.72 - idx * 0.04;
@@ -463,10 +460,8 @@ function dibujarMapaCuadriculado(g, ox, oy, w, h, zonaActual) {
     }
   });
 
-  // Eje vertical central
   g.strokeRect(cx - w * 0.022, py(0.11), w * 0.044, h * 0.58);
 
-  // Franja central de aldea / casas (Michilandia)
   g.strokeRect(px(0.10), py(0.435), w * 0.80, h * 0.125);
   for (let i = 0; i < 14; i++) {
     const bx = px(0.13 + i * 0.052);
@@ -478,7 +473,6 @@ function dibujarMapaCuadriculado(g, ox, oy, w, h, zonaActual) {
     g.lineBetween(bx + bw * 0.5, by - h * 0.014, bx + bw + 2, by);
   }
 
-  // Galerías y cuartos inferiores (Michiferno)
   g.strokeRect(px(0.14), py(0.585), w * 0.72, h * 0.145);
   [0.595, 0.642, 0.688].forEach((ry, rIdx) => {
     for (let c = 0; c < 8; c++) {
@@ -489,7 +483,6 @@ function dibujarMapaCuadriculado(g, ox, oy, w, h, zonaActual) {
     }
   });
 
-  // Dos cuevas inferiores (El Abismo)
   const cuevaIzq = (x0, y0, cw, ch, inv) => {
     g.lineStyle(2, 0x1f2933, 0.95);
     g.strokeRect(x0, y0, cw, ch);
@@ -511,7 +504,6 @@ function dibujarMapaCuadriculado(g, ox, oy, w, h, zonaActual) {
   cuevaIzq(px(0.08), py(0.76), w * 0.39, h * 0.20, false);
   cuevaIzq(px(0.53), py(0.76), w * 0.39, h * 0.20, true);
 
-  // Marcador de zona actual en el plano
   const posZona = {
     cielo: [0.50, 0.14],
     escalera: [0.50, 0.32],
@@ -798,7 +790,6 @@ class MundoScene extends Phaser.Scene {
   }
 
   crearParallax(cfg) {
-    // Fondo limpio sin el mapa superpuesto
     const far = this.add.graphics().setScrollFactor(0.2).setDepth(0);
     far.fillStyle(cfg.tint, 0.05);
     for (let x = 80; x < 1600; x += 240) {
@@ -813,7 +804,7 @@ class MundoScene extends Phaser.Scene {
     }).setOrigin(0.5);
 
     this.add.sprite(940, 844, 'tate_0').setTint(0xf6e05e);
-    this.add.text(940, 795, '⚔️ HERRERO [R]', {
+    this.txtHerrero = this.add.text(940, 795, '⚔️ HERRERO [R]', {
       fontSize: '12px', fontStyle: 'bold', fill: '#f6e05e', stroke: '#000', strokeThickness: 3
     }).setOrigin(0.5);
 
@@ -993,22 +984,37 @@ class MundoScene extends Phaser.Scene {
   }
 
   crearModalAmuletos() {
-    this.modalAmuletos = this.add.container(0, 0).setScrollFactor(0).setDepth(52).setVisible(false);
-    const fondo = this.add.rectangle(480, 270, 780, 400, 0x060913, 0.97).setStrokeStyle(3, 0xf6e05e);
-    this.txtTituloAm = this.add.text(480, 96, '', {
+    this.elementosAmuletos = [];
+    const reg = (obj) => {
+      obj.setScrollFactor(0).setDepth(61).setVisible(false);
+      this.elementosAmuletos.push(obj);
+      return obj;
+    };
+
+    reg(this.add.rectangle(480, 270, 780, 400, 0x060913, 0.97).setStrokeStyle(3, 0xf6e05e));
+    this.txtTituloAm = reg(this.add.text(480, 96, '', {
       fontSize: '19px', fontStyle: 'bold', fill: '#f6e05e'
-    }).setOrigin(0.5);
-    this.modalAmuletos.add([fondo, this.txtTituloAm]);
+    }).setOrigin(0.5));
 
     this.botonesAm = [];
     const lista = Object.values(AMULETOS_INFO);
     lista.forEach((am, idx) => {
       const x = idx < 2 ? 295 : 665;
       const y = idx % 2 === 0 ? 195 : 305;
-      const card = this.add.rectangle(x, y, 310, 88, 0x1a202c).setStrokeStyle(2, 0x4a5568).setInteractive({ useHandCursor: true });
-      const lbl = this.add.text(x, y, '', { fontSize: '11px', fill: '#f7fafc', align: 'center', lineSpacing: 4 }).setOrigin(0.5);
 
-      card.on('pointerdown', () => {
+      const card = reg(
+        this.add.rectangle(x, y, 310, 88, 0x1a202c)
+          .setStrokeStyle(2, 0x4a5568)
+          .setInteractive({ useHandCursor: true })
+      );
+      const lbl = reg(
+        this.add.text(x, y, '', {
+          fontSize: '11px', fill: '#f7fafc', align: 'center', lineSpacing: 4
+        }).setOrigin(0.5)
+      );
+
+      const toggle = () => {
+        if (!this.amuletosAbierto) return;
         AudioRetro.iniciar();
         const pos = this.estado.amuletosEquipados.indexOf(am.id);
         if (pos >= 0) {
@@ -1020,26 +1026,31 @@ class MundoScene extends Phaser.Scene {
             this.estado.amuletosEquipados.push(am.id);
             recalcularVidaMax(this.estado, true);
           } else {
-            this.dialogar('📿 No tienes suficientes ranuras libres (máx. 3 ranuras).');
+            this.dialogar('📿 Sin ranuras libres (máx. 3). Quita uno equipado primero.');
           }
         }
         guardarPartida(this.estado);
         this.refrescarAmuletos();
         this.actualizarHUD();
-      });
+      };
+
+      card.on('pointerdown', toggle);
+      lbl.setInteractive({ useHandCursor: true }).on('pointerdown', toggle);
 
       this.botonesAm.push({ am, card, lbl });
-      this.modalAmuletos.add([card, lbl]);
     });
 
-    const cerrar = this.add.text(480, 428, 'Pulsa [B] o toca [📿 AMULETOS] para cerrar', {
-      fontSize: '12px', fill: '#90cdf4'
-    }).setOrigin(0.5);
-    this.modalAmuletos.add(cerrar);
+    reg(
+      this.add.text(480, 428, 'Pulsa [B] o toca [📿 AMULETOS] para cerrar', {
+        fontSize: '12px', fill: '#90cdf4'
+      }).setOrigin(0.5)
+    );
+
     this.refrescarAmuletos();
   }
 
   refrescarAmuletos() {
+    if (!this.txtTituloAm) return;
     const usadas = this.estado.amuletosEquipados.reduce((acc, k) => acc + (AMULETOS_INFO[k]?.costo || 1), 0);
     this.txtTituloAm.setText(`📿 AMULETOS DE TATE — RANURAS: ${usadas}/${this.estado.ranurasMax}`);
     this.botonesAm.forEach(({ am, card, lbl }) => {
@@ -1051,17 +1062,21 @@ class MundoScene extends Phaser.Scene {
 
   alternarMapa() {
     this.amuletosAbierto = false;
-    this.modalAmuletos.setVisible(false);
+    if (this.elementosAmuletos) {
+      this.elementosAmuletos.forEach((o) => o.setVisible(false));
+    }
     this.mapaAbierto = !this.mapaAbierto;
     this.modalMapa.setVisible(this.mapaAbierto);
   }
 
   alternarAmuletos() {
     this.mapaAbierto = false;
-    this.modalMapa.setVisible(false);
+    if (this.modalMapa) this.modalMapa.setVisible(false);
     this.amuletosAbierto = !this.amuletosAbierto;
     if (this.amuletosAbierto) this.refrescarAmuletos();
-    this.modalAmuletos.setVisible(this.amuletosAbierto);
+    if (this.elementosAmuletos) {
+      this.elementosAmuletos.forEach((o) => o.setVisible(this.amuletosAbierto));
+    }
   }
 
   crearTactil() {
