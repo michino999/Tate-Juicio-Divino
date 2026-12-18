@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>Tate: Juicio Divino — Plano Fiel del Santuario</title>
-  <script src="https://cdn.jsdelivr.net/npm/phaser@3.80.1/dist/phaser.min.js"></script>
+  <script src="https://jsdelivr.net"></script>
   <style>
     * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
     body {
@@ -59,30 +59,10 @@ function esCreador() {
 // 2. AMULETOS, MAGIA Y GUARDADO
 // ==========================================
 const AMULETOS_INFO = {
-  filoAstral: {
-    id: 'filoAstral',
-    nombre: 'Filo Astral',
-    costo: 1,
-    desc: '+45% daño de espada y pogo'
-  },
-  chispaArcana: {
-    id: 'chispaArcana',
-    nombre: 'Chispa Arcana',
-    costo: 1,
-    desc: '+50% daño mágico y +10 alma por golpe'
-  },
-  pasoViento: {
-    id: 'pasoViento',
-    nombre: 'Paso del Viento',
-    costo: 1,
-    desc: 'Dash más rápido y recarga corta (420ms)'
-  },
-  corazonMiaucero: {
-    id: 'corazonMiaucero',
-    nombre: 'Corazón Miaucero',
-    costo: 2,
-    desc: '+2 Vida Máxima y curación un poco más rápida'
-  }
+  filoAstral: { id: 'filoAstral', nombre: 'Filo Astral', costo: 1, desc: '+45% daño de espada y pogo' },
+  chispaArcana: { id: 'chispaArcana', nombre: 'Chispa Arcana', costo: 1, desc: '+50% daño mágico y +10 alma por golpe' },
+  pasoViento: { id: 'pasoViento', nombre: 'Paso del Viento', costo: 1, desc: 'Dash más rápido y recarga corta (420ms)' },
+  corazonMiaucero: { id: 'corazonMiaucero', nombre: 'Corazón Miaucero', costo: 2, desc: '+2 Vida Máxima y curación un poco más rápida' }
 };
 
 const COMBINACION_IMPOSIBLE = ['filoAstral', 'chispaArcana', 'pasoViento'];
@@ -174,7 +154,6 @@ const AudioRetro = {
   started: false,
   temaActual: 'michilandia',
   faseJefe: 1,
-
   iniciar() {
     if (!this.ctx) this.ctx = new (window.AudioContext || window.webkitAudioContext)();
     if (this.ctx.state === 'suspended') this.ctx.resume();
@@ -183,13 +162,11 @@ const AudioRetro = {
       this.loopMusica();
     }
   },
-
   alternarMute() {
     this.iniciar();
     this.mute = !this.mute;
     return this.mute;
   },
-
   tono(f1, f2, dur, tipo = 'square', vol = 0.05) {
     if (this.mute || !this.ctx) return;
     const now = this.ctx.currentTime;
@@ -205,7 +182,6 @@ const AudioRetro = {
     osc.start(now);
     osc.stop(now + dur);
   },
-
   espada() { this.tono(740, 150, 0.09, 'sawtooth', 0.055); },
   impacto() { this.tono(250, 95, 0.08, 'square', 0.075); },
   pogo() { this.tono(440, 960, 0.13, 'triangle', 0.08); },
@@ -225,15 +201,14 @@ const AudioRetro = {
     this.tono(165, 550, 0.40, 'sawtooth', 0.10);
     setTimeout(() => this.tono(220, 740, 0.50, 'square', 0.085), 130);
   },
-
   loopMusica() {
     const temas = {
       michilandia: { notas: [261.63, 329.63, 392.00, 329.63, 293.66, 349.23, 440.00, 392.00], tipo: 'sine', ms: 380 },
-      abismo:      { notas: [146.83, 174.61, 164.81, 130.81, 146.83, 196.00, 174.61, 130.81], tipo: 'triangle', ms: 350 },
-      michiferno:  { notas: [110.00, 116.54, 146.83, 138.59, 110.00, 164.81, 146.83, 116.54], tipo: 'sawtooth', ms: 290 },
-      escalera:    { notas: [293.66, 349.23, 440.00, 523.25, 440.00, 392.00, 349.23, 329.63], tipo: 'sine', ms: 320 },
-      cielo:       { notas: [329.63, 415.30, 493.88, 659.25, 493.88, 440.00, 392.00, 329.63], tipo: 'triangle', ms: 300 },
-      serafin:     { notas: [110.00, 164.81, 146.83, 130.81, 110.00, 174.61, 164.81, 130.81], tipo: 'triangle', ms: 240 }
+      abismo: { notas: [146.83, 174.61, 164.81, 130.81, 146.83, 196.00, 174.61, 130.81], tipo: 'triangle', ms: 350 },
+      michiferno: { notas: [110.00, 116.54, 146.83, 138.59, 110.00, 164.81, 146.83, 116.54], tipo: 'sawtooth', ms: 290 },
+      escalera: { notas: [293.66, 349.23, 440.00, 523.25, 440.00, 392.00, 349.23, 329.63], tipo: 'sine', ms: 320 },
+      cielo: { notas: [329.63, 415.30, 493.88, 659.25, 493.88, 440.00, 392.00, 329.63], tipo: 'triangle', ms: 300 },
+      serafin: { notas: [110.00, 164.81, 146.83, 130.81, 110.00, 174.61, 164.81, 130.81], tipo: 'triangle', ms: 240 }
     };
     let step = 0;
     const tick = () => {
@@ -272,7 +247,6 @@ function mkSprite(scene, key, rows, pal, sc = 2) {
 function generarRecursos(scene) {
   if (scene.textures.exists('tate_0')) return;
   const pT = { K: 0x0b0d12, G: 0x525866, D: 0x2d323b, P: 0xd8b4b8, W: 0xffffff, C: 0x3b3354, L: 0x554975, S: 0x1e1a2b };
-
   mkSprite(scene, 'tate_0', [
     '......KK........KK......','.....KPKK......KKPK.....','....KPPGGKKKKKKGGPPK....',
     '....KPGGGGDGGDGGGGPK....','....KGGGGGDGGDGGGGGK....','....KGGGGGGGGGGGGGGK....',
@@ -281,7 +255,6 @@ function generarRecursos(scene) {
     '...KCCLLCCCCCCCCLLCCK...','..KCCLLCCCCCCCCCCLLCCK..','.KCCLLCCCCCCCCCCCCLLCCK.',
     'KCCLLCCCCCCCCCCCCCCLLCCK','.KK.KCCK.KCCCCK.KCCK.KK.','....KK...KK..KK...KK....'
   ], pT, 2);
-
   mkSprite(scene, 'tate_1', [
     '......KK........KK......','.....KPKK......KKPK.....','....KPPGGKKKKKKGGPPK....',
     '....KPGGGGDGGDGGGGPK....','....KGGGGGDGGDGGGGGK....','....KGGGGGGGGGGGGGGK....',
@@ -290,7 +263,6 @@ function generarRecursos(scene) {
     '.KCCCLLCCCCCCCCCCLLCCCK.','KCCCLLCCCCCCCCCCCCLLCCCK','KCCLLCCCCCCCCCCCCCCLLCCK',
     '.KK.KCCK..KCCK..KCCK.KK.','...KK......KK......KK...','........................'
   ], pT, 2);
-
   mkSprite(scene, 'tate_jump', [
     '......KK........KK......','.....KPKK......KKPK.....','....KPPGGKKKKKKGGPPK....',
     '....KPGGGGDGGDGGGGPK....','....KGGGGGDGGDGGGGGK....','....KGGGGGGGGGGGGGGK....',
@@ -299,7 +271,6 @@ function generarRecursos(scene) {
     'KCCCCLLCCCCCCCCCCLLCCCCK','.KKKKCCK..KCCK..KCCKKKK.','....KK.....KK.....KK....',
     '........................'
   ], pT, 2);
-
   mkSprite(scene, 'blanco', [
     '......KK........KK......','.....KPKK......KKPK.....','....KPPWWKKKKKKWWPPK....',
     '....KPWWWWWWWWWWWWPK....','....KWWWWYYWWYYWWWWK....','....KWWWWYYWWYYWWWWK....',
@@ -307,41 +278,34 @@ function generarRecursos(scene) {
     '....KCCLLCCCCCCLLCCK....','...KCCLLCCCCCCCCLLCCK...','..KCCLLCCCCCCCCCCLLCCK..',
     '...KCCCCCCCCCCCCCCCK....','....KKKKKKKKKKKKKKK.....','.........KK..KK.........'
   ], { K: 0x1a202c, W: 0xf7fafc, G: 0xcbd5e0, P: 0xfed7e2, Y: 0xf6e05e, C: 0xbee3f8, L: 0xebf8ff, O: 0xd69e2e }, 2);
-
   mkSprite(scene, 'espada_miaucero', [
     '.....KK................','....KYYK...............','...KYYYYK..............',
     'KKKYYYYYYKSSSSSSSSSSS..','KPPYYWWYYKSSYYYYYYYYSS.','KKKYYYYYYKSSSSSSSSSSS..',
     '...KYYYYK..............','....KYYK...............','.....KK................'
   ], { K: 0x1a1205, Y: 0xf6e05e, W: 0xfefcbf, P: 0x553c9a, S: 0x2d3748 }, 2);
-
   mkSprite(scene, 'guardian_menor', [
     '....KKKKKKKK....','..KKWWWWWWWWKK..','.KWWKKKKKKKKWWK.','KWWKRRRRRRRRKWWK',
     'KWWKRRRRRRRRKWWK','.KWWKKKKKKKKWWK.','..KKWWWWWWWWKK..','....KK....KK....'
   ], { K: 0x0b0d12, W: 0xe2e8f0, R: 0xf56565 }, 2);
-
   mkSprite(scene, 'jefe_abismo', [
     '.....KKKKKKKKKK.....','...KKPPPPPPPPPPKK...','.KKPPKKKKKKKKKKPPKK.',
-    '.KPPKKWWWWWWWWKKPPK.','.KPPKKKKKKKKKKKKPPK.',
-    '..KKPPPPPPPPPPPPKK..','...KPPK..PP..KPPK...','....KK...KK...KK....'
+    '.KPPKKWWWWWWWWKKPPK.','.KPPKKKKKKKKKKKKPPK.','..KKPPPPPPPPPPPPKK..',
+    '...KPPK..PP..KPPK...','....KK...KK...KK....'
   ], { K: 0x090612, P: 0xb794f4, W: 0xe9d8fd }, 3);
-
   mkSprite(scene, 'jefe_cenizas', [
     '.......KKKKKK.......','.....KKRRRRRRKK.....','...KKRRWWWWWWWRRKK..',
-    '..KRRWWKK..KKWWRRK..','..KRRRRRRRRRRRRRRK..',
-    '...KKRRRRYYYYRRRRKK.','..KKRRK..RR..KRRKK..','.KK..KK..KK..KK..KK.'
+    '..KRRWWKK..KKWWRRK..','..KRRRRRRRRRRRRRRK..','...KKRRRRYYYYRRRRKK.',
+    '..KKRRK..RR..KRRKK..','.KK..KK..KK..KK..KK.'
   ], { K: 0x140505, R: 0xf56565, W: 0xfed7d7, Y: 0xf6e05e }, 3);
-
   mkSprite(scene, 'jefe_nubes', [
     '.....KKKKKKKKKK.....','...KKBBBBBBBBBBKK...','..KBBWWBBBBBBWWBBK..',
-    '..KBBBBBBBBBBBBBBK..','...KKBBBBBBBBBBKK...',
-    '.....KBBK..BBKBBK...','....KBBK...BBKBBK...','.....KK....KK..KK...'
+    '..KBBBBBBBBBBBBBBK..','...KKBBBBBBBBBBKK...','.....KBBK..BBKBBK...',
+    '....KBBK...BBKBBK...','.....KK....KK..KK...'
   ], { K: 0x071222, B: 0x63b3ed, W: 0xebf8ff }, 3);
-
   mkSprite(scene, 'jefe_celestial', [
     '......KKKKKKKK......','....KKYYYYYYYYKK....','..KKYYWWWWWWWWYYKK..',
-    '.KYYWWKKYYYYKKWWYYK.','.KYYYYYYYYYYYYYYYYK.',
-    '..KKYYYYOOOOYYYYKK..','...KYYK..YYYY..KYYK.',
-    '....KK....KK....KK..'
+    '.KYYWWKKYYYYKKWWYYK.','.KYYYYYYYYYYYYYYYYK.','..KKYYYYOOOOYYYYKK..',
+    '...KYYK..YYYY..KYYK.','....KK....KK....KK..'
   ], { K: 0x171204, Y: 0xf6e05e, W: 0xffffff, O: 0xd69e2e }, 3);
 
   const pS = { K: 0x090b10, Y: 0xf6e05e, O: 0xd69e2e, W: 0xffffff, B: 0x63b3ed, C: 0xbee3f8, A: 0x2b6cb0 };
@@ -351,7 +315,6 @@ function generarRecursos(scene) {
     '..KKKYYYYYBBBBYYYYYKKK..','.KOOOKYYYYYYYYYYYYKBBBK.','.KOOOKYYAAAAAAAAYYKBBBK.',
     '.KOOOKYYAAAAAAAAYYKCCCK.','..KKK...KYY..YYK...KCK..','........KKK..KKK....K...'
   ], pS, 4);
-
   mkSprite(scene, 'serafin_1', [
     '........................','..........KKKK..........','........KKYYYYKK........',
     'KKKK...KYYYYYYYYK...KKKK','KYYYYKKYYWWBBWWYYKKYYYYK','.KYYYYYYYWWWWWWYYYYYYYK.',
@@ -418,20 +381,15 @@ function generarRecursos(scene) {
 // ==========================================
 // 5. TRAZO ARQUITECTÓNICO FIEL AL MAPA EN PAPEL
 // ==========================================
-// Dibuja la ciudadela con cúpulas arriba, terrazas escalonadas,
-// franja central de aldea/casas, red de cuartos y pasillos debajo,
-// y las dos grandes cuevas rocosas inferiores.
 function dibujarMapaArquitectonico(g, ox, oy, w, h, opts = {}) {
   const linea = opts.linea || 0xe2e8f0;
   const suave = opts.suave || 0x718096;
   const relleno = opts.relleno || 0x1a202c;
   const cueva = opts.cueva || 0x2d3748;
   const destacarZona = opts.destacarZona || null;
-
   const px = (nx) => ox + nx * w;
   const py = (ny) => oy + ny * h;
 
-  // Cuadrícula sutil de fondo tipo hoja milimétrica
   g.lineStyle(1, suave, 0.14);
   const pasosX = 26;
   const pasosY = 20;
@@ -444,58 +402,50 @@ function dibujarMapaArquitectonico(g, ox, oy, w, h, opts = {}) {
     g.lineBetween(ox, y, ox + w, y);
   }
 
-  // 1. CIUDADELA SUPERIOR (Cielo / Cumbre: ny 0.04 -> 0.25)
   const cx = px(0.5);
   g.lineStyle(2, destacarZona === 'cielo' ? 0xf6e05e : linea, 0.95);
-  // Cúpula central grande
   g.strokeCircle(cx, py(0.125), w * 0.055);
   g.strokeRect(cx - w * 0.085, py(0.125), w * 0.17, h * 0.11);
-  // Torres laterales y cúpulas menores
+
   [-0.17, -0.11, 0.11, 0.17].forEach((dx, idx) => {
     const tx = cx + dx * w;
     const topY = py(idx === 1 || idx === 2 ? 0.145 : 0.17);
     g.strokeCircle(tx, topY, w * 0.022);
     g.strokeRect(tx - w * 0.028, topY, w * 0.056, py(0.24) - topY);
   });
-  // Alas horizontales de la ciudadela superior
+
   g.strokeRect(px(0.24), py(0.18), w * 0.13, h * 0.065);
   g.strokeRect(px(0.63), py(0.18), w * 0.13, h * 0.065);
   g.strokeRect(px(0.16), py(0.21), w * 0.08, h * 0.045);
   g.strokeRect(px(0.76), py(0.21), w * 0.08, h * 0.045);
 
-  // 2. TERRAZAS Y PASARELAS INTERMEDIAS (Escalera al Cielo: ny 0.25 -> 0.44)
   g.lineStyle(1.8, destacarZona === 'escalera' ? 0x63b3ed : linea, 0.88);
   const nivelesEscalera = [0.27, 0.33, 0.39];
   nivelesEscalera.forEach((ny, idx) => {
     const padL = 0.14 + idx * 0.02;
     const ancho = 0.72 - idx * 0.04;
     g.strokeRect(px(padL), py(ny), w * ancho, h * 0.045);
-    // Pilares y cuartos intermedios
     for (let k = 0; k < 5; k++) {
       const qx = px(padL + (ancho / 5) * k + 0.01);
       g.strokeRect(qx, py(ny + 0.006), w * (ancho / 5 - 0.02), h * 0.032);
     }
   });
-  // Eje vertical central conectando arriba y abajo
+
   g.lineStyle(2, linea, 0.75);
   g.strokeRect(cx - w * 0.022, py(0.125), w * 0.044, h * 0.56);
 
-  // 3. FRANJA CENTRAL DE CASAS Y CRUCES (Michilandia: ny 0.44 -> 0.58)
   g.lineStyle(2, destacarZona === 'michilandia' ? 0x68d391 : linea, 0.95);
   g.strokeRect(px(0.10), py(0.45), w * 0.80, h * 0.12);
-  // Casas, tejados y patios densos en el centro
   for (let i = 0; i < 14; i++) {
     const bx = px(0.13 + i * 0.052);
     const by = py(0.475 + (i % 3) * 0.022);
     const bw = w * 0.038;
     const bh = h * 0.045;
     g.strokeRect(bx, by, bw, bh);
-    // Pequeño triángulo de tejado
     g.lineBetween(bx - 2, by, bx + bw * 0.5, by - h * 0.015);
     g.lineBetween(bx + bw * 0.5, by - h * 0.015, bx + bw + 2, by);
   }
 
-  // 4. RED DE CUARTOS Y GALERÍAS SUBTERRÁNEAS (Michiferno / Pasillos: ny 0.59 -> 0.75)
   g.lineStyle(1.8, destacarZona === 'michiferno' ? 0xf56565 : linea, 0.9);
   g.strokeRect(px(0.14), py(0.60), w * 0.72, h * 0.14);
   const filasCuartos = [0.61, 0.655, 0.70];
@@ -504,31 +454,26 @@ function dibujarMapaArquitectonico(g, ox, oy, w, h, opts = {}) {
       const qx = px(0.155 + c * 0.086);
       const qw = w * (0.068 + ((c + rIdx) % 2) * 0.008);
       g.strokeRect(qx, py(ry), qw, h * 0.032);
-      // Conexiones horizontales entre cámaras
       if (c < 7) {
         g.lineBetween(qx + qw, py(ry + 0.016), qx + qw + w * 0.015, py(ry + 0.016));
       }
     }
   });
 
-  // 5. DOS GRANDES CUEVAS INFERIORES (El Abismo: izquierda y derecha, ny 0.77 -> 0.96)
   g.lineStyle(2, destacarZona === 'abismo' ? 0xb794f4 : linea, 0.95);
   const dibujarCuevaCompleja = (x0, y0, cw, ch, invertir) => {
     g.strokeRect(x0, y0, cw, ch);
-    // Masas rocosas interiores sombreadas como en tu dibujo a lápiz
     g.fillStyle(relleno, 0.55);
     g.lineStyle(1.5, cueva, 0.9);
-    const rocas = invertir
-      ? [
-          [0.10, 0.15, 0.24, 0.18], [0.42, 0.12, 0.22, 0.16], [0.70, 0.18, 0.20, 0.20],
-          [0.14, 0.45, 0.20, 0.22], [0.40, 0.42, 0.26, 0.18], [0.72, 0.48, 0.18, 0.24],
-          [0.12, 0.75, 0.28, 0.16], [0.48, 0.72, 0.34, 0.18]
-        ]
-      : [
-          [0.08, 0.14, 0.22, 0.19], [0.36, 0.16, 0.25, 0.17], [0.68, 0.12, 0.22, 0.21],
-          [0.12, 0.44, 0.26, 0.20], [0.44, 0.46, 0.22, 0.22], [0.72, 0.45, 0.18, 0.19],
-          [0.15, 0.74, 0.30, 0.17], [0.52, 0.75, 0.32, 0.16]
-        ];
+    const rocas = invertir ? [
+      [0.10, 0.15, 0.24, 0.18], [0.42, 0.12, 0.22, 0.16], [0.70, 0.18, 0.20, 0.20],
+      [0.14, 0.45, 0.20, 0.22], [0.40, 0.42, 0.26, 0.18], [0.72, 0.48, 0.18, 0.24],
+      [0.12, 0.75, 0.28, 0.16], [0.48, 0.72, 0.34, 0.18]
+    ] : [
+      [0.08, 0.14, 0.22, 0.19], [0.36, 0.16, 0.25, 0.17], [0.68, 0.12, 0.22, 0.21],
+      [0.12, 0.44, 0.26, 0.20], [0.44, 0.46, 0.22, 0.22], [0.72, 0.45, 0.18, 0.19],
+      [0.15, 0.74, 0.30, 0.17], [0.52, 0.75, 0.32, 0.16]
+    ];
     rocas.forEach(([rx, ry, rw, rh]) => {
       const x = x0 + rx * cw;
       const y = y0 + ry * ch;
@@ -537,13 +482,11 @@ function dibujarMapaArquitectonico(g, ox, oy, w, h, opts = {}) {
       g.fillRect(x, y, rWidth, rHeight);
       g.strokeRect(x, y, rWidth, rHeight);
     });
-    // Pasarelas / puentes diagonales entre rocas
     g.lineStyle(2, linea, 0.85);
     g.lineBetween(x0 + cw * 0.32, y0 + ch * 0.32, x0 + cw * 0.44, y0 + ch * 0.44);
     g.lineBetween(x0 + cw * 0.62, y0 + ch * 0.35, x0 + cw * 0.72, y0 + ch * 0.48);
     g.lineBetween(x0 + cw * 0.36, y0 + ch * 0.66, x0 + cw * 0.50, y0 + ch * 0.76);
   };
-
   dibujarCuevaCompleja(px(0.08), py(0.77), w * 0.39, h * 0.19, false);
   dibujarCuevaCompleja(px(0.53), py(0.77), w * 0.39, h * 0.19, true);
 }
@@ -556,61 +499,36 @@ const gxy = (col, fila) => [col * GRID, fila * GRID];
 
 const ZONAS = {
   michilandia: {
-    corto: 'MICHILANDIA',
-    nombre: 'MICHILANDIA — ALDEA CENTRAL',
-    bg: '#0b1320', tint: 0x48bb78, aldea: true, sig: 'abismo', ant: null,
-    plats: [
-      gxy(10, 18), gxy(19, 16), gxy(28, 18),
-      gxy(37, 15), gxy(46, 18), gxy(54, 16)
-    ],
+    corto: 'MICHILANDIA', nombre: 'MICHILANDIA — ALDEA CENTRAL', bg: '#0b1320', tint: 0x48bb78, aldea: true, sig: 'abismo', ant: null,
+    plats: [ gxy(10, 18), gxy(19, 16), gxy(28, 18), gxy(37, 15), gxy(46, 18), gxy(54, 16) ],
     peligros: []
   },
   abismo: {
-    corto: 'EL ABISMO',
-    nombre: 'EL ABISMO DEL MIAU (SELLO 1/4)',
-    bg: '#070614', tint: 0x805ad5, jefe: 'GUARDIÁN DEL ABISMO', spriteJefe: 'jefe_abismo',
-    color: 0xb794f4, hp: 420, idx: 0,
+    corto: 'EL ABISMO', nombre: 'EL ABISMO DEL MIAU (SELLO 1/4)', bg: '#070614', tint: 0x805ad5,
+    jefe: 'GUARDIÁN DEL ABISMO', spriteJefe: 'jefe_abismo', color: 0xb794f4, hp: 420, idx: 0,
     premioHab: 'dash', premioNombre: 'DASH SOMBRÍO [X]', sig: 'michiferno', ant: 'michilandia',
-    plats: [
-      gxy(8, 18), gxy(14, 15), gxy(20, 12), gxy(27, 15),
-      gxy(34, 18), gxy(40, 14), gxy(47, 17)
-    ],
+    plats: [ gxy(8, 18), gxy(14, 15), gxy(20, 12), gxy(27, 15), gxy(34, 18), gxy(40, 14), gxy(47, 17) ],
     peligros: [gxy(12, 21), gxy(24, 21), gxy(37, 21)]
   },
   michiferno: {
-    corto: 'MICHIFERNO',
-    nombre: 'MICHIFERNO — FORJA ÍGNEA (SELLO 2/4)',
-    bg: '#1c0707', tint: 0xf56565, jefe: 'GUARDIÁN DE LAS CENIZAS', spriteJefe: 'jefe_cenizas',
-    color: 0xf56565, hp: 520, idx: 1,
+    corto: 'MICHIFERNO', nombre: 'MICHIFERNO — FORJA ÍGNEA (SELLO 2/4)', bg: '#1c0707', tint: 0xf56565,
+    jefe: 'GUARDIÁN DE LAS CENIZAS', spriteJefe: 'jefe_cenizas', color: 0xf56565, hp: 520, idx: 1,
     premioHab: 'pogo', premioNombre: 'REBOTES DE POGO [↓ + Z]', sig: 'escalera', ant: 'abismo',
-    plats: [
-      gxy(8, 18), gxy(13, 16), gxy(19, 18), gxy(25, 15),
-      gxy(32, 18), gxy(38, 15), gxy(45, 18)
-    ],
+    plats: [ gxy(8, 18), gxy(13, 16), gxy(19, 18), gxy(25, 15), gxy(32, 18), gxy(38, 15), gxy(45, 18) ],
     peligros: [gxy(10, 21), gxy(16, 21), gxy(22, 21), gxy(29, 21), gxy(35, 21), gxy(42, 21)]
   },
   escalera: {
-    corto: 'ESCALERA',
-    nombre: 'ESCALERA AL CIELO (SELLO 3/4)',
-    bg: '#091526', tint: 0x63b3ed, jefe: 'GUARDIÁN DE LAS NUBES', spriteJefe: 'jefe_nubes',
-    color: 0x63b3ed, hp: 620, idx: 2,
+    corto: 'ESCALERA', nombre: 'ESCALERA AL CIELO (SELLO 3/4)', bg: '#091526', tint: 0x63b3ed,
+    jefe: 'GUARDIÁN DE LAS NUBES', spriteJefe: 'jefe_nubes', color: 0x63b3ed, hp: 620, idx: 2,
     premioHab: 'rayo', premioNombre: 'RAYO ASTRAL [C] + TORMENTA [V]', sig: 'cielo', ant: 'michiferno',
-    plats: [
-      gxy(8, 18), gxy(13, 15), gxy(18, 12), gxy(24, 9),
-      gxy(31, 12), gxy(37, 15), gxy(43, 12), gxy(49, 15)
-    ],
+    plats: [ gxy(8, 18), gxy(13, 15), gxy(18, 12), gxy(24, 9), gxy(31, 12), gxy(37, 15), gxy(43, 12), gxy(49, 15) ],
     peligros: [gxy(15, 21), gxy(28, 21), gxy(40, 21)]
   },
   cielo: {
-    corto: 'CIELO',
-    nombre: 'CIELO — CUMBRE DEL JUICIO (SELLO 4/4)',
-    bg: '#151207', tint: 0xf6e05e, jefe: 'GUARDIÁN CELESTIAL', spriteJefe: 'jefe_celestial',
-    color: 0xf6e05e, hp: 720, idx: 3,
+    corto: 'CIELO', nombre: 'CIELO — CUMBRE DEL JUICIO (SELLO 4/4)', bg: '#151207', tint: 0xf6e05e,
+    jefe: 'GUARDIÁN CELESTIAL', spriteJefe: 'jefe_celestial', color: 0xf6e05e, hp: 720, idx: 3,
     premioHab: 'dobleSalto', premioNombre: 'ALAS CELESTIALES (DOBLE SALTO)', sig: null, ant: 'escalera',
-    plats: [
-      gxy(9, 18), gxy(15, 14), gxy(22, 10), gxy(29, 7),
-      gxy(36, 10), gxy(43, 14), gxy(49, 17)
-    ],
+    plats: [ gxy(9, 18), gxy(15, 14), gxy(22, 10), gxy(29, 7), gxy(36, 10), gxy(43, 14), gxy(49, 17) ],
     peligros: [gxy(12, 21), gxy(25, 21), gxy(39, 21)]
   }
 };
@@ -621,7 +539,6 @@ const ZONAS = {
 class EscenaInicio extends Phaser.Scene {
   constructor() { super('EscenaInicio'); }
   preload() { generarRecursos(this); }
-
   create() {
     this.cameras.main.setBackgroundColor('#04060b');
     const g = this.add.graphics();
@@ -661,7 +578,6 @@ class EscenaInicio extends Phaser.Scene {
     }
 
     const guardada = cargarPartida();
-
     if (guardada) {
       const btnCont = this.add.rectangle(330, 444, 270, 48, 0x1a202c).setInteractive({ useHandCursor: true }).setStrokeStyle(2, 0x68d391);
       this.add.text(330, 444, 'CONTINUAR PARTIDA', { fontSize: '15px', fontStyle: 'bold', fill: '#68d391' }).setOrigin(0.5);
@@ -690,14 +606,12 @@ class EscenaInicio extends Phaser.Scene {
     }
   }
 }
-
 // ==========================================
 // 8. MUNDO INTERCONECTADO (2600x900)
 // ==========================================
 class MundoScene extends Phaser.Scene {
   constructor() { super('MundoScene'); }
   preload() { generarRecursos(this); }
-
   init(data) {
     this.zonaKey = data.zona || 'michilandia';
     this.estado = data.estado || crearEstadoInicial();
@@ -755,6 +669,7 @@ class MundoScene extends Phaser.Scene {
     this.jumpBuf = 0;
     this.mapaAbierto = false;
     this.amuletosAbierto = false;
+
     this.tactil = { izq: false, der: false, arr: false, abj: false, curar: false };
     this.tactilActivo = !this.sys.game.device.os.desktop;
 
@@ -808,9 +723,9 @@ class MundoScene extends Phaser.Scene {
     this.cursors = this.input.keyboard.createCursorKeys();
     this.keys = this.input.keyboard.addKeys({
       W: 'W', A: 'A', S: 'S', D: 'D', SPACE: 'SPACE',
-      Z: 'Z', J: 'J', X: 'X', SHIFT: 'SHIFT',
-      C: 'C', K: 'K', V: 'V', B: 'B', Q: 'Q', H: 'H',
-      E: 'E', R: 'R', TAB: 'TAB', M: 'M', T: 'T', P: 'P', O: 'O', I: 'I'
+      Z: 'Z', J: 'J', X: 'X', SHIFT: 'SHIFT', C: 'C', K: 'K', V: 'V',
+      B: 'B', Q: 'Q', H: 'H', E: 'E', R: 'R', TAB: 'TAB', M: 'M',
+      P: 'P', O: 'O', I: 'I'
     });
 
     this.crearHUD(cfg);
@@ -826,15 +741,9 @@ class MundoScene extends Phaser.Scene {
       far.fillRect(x, 120, 90, 620);
       far.fillCircle(x + 45, 120, 45);
     }
-
-    // Silueta arquitectónica del plano en el fondo del mundo
     const planoBg = this.add.graphics().setScrollFactor(0.35).setDepth(1);
     dibujarMapaArquitectonico(planoBg, 80, 90, 1320, 680, {
-      linea: cfg.tint,
-      suave: cfg.tint,
-      relleno: 0x0b0f17,
-      cueva: cfg.tint,
-      destacarZona: this.zonaKey
+      linea: cfg.tint, suave: cfg.tint, relleno: 0x0b0f17, cueva: cfg.tint, destacarZona: this.zonaKey
     });
     planoBg.setAlpha(0.24);
   }
@@ -851,20 +760,22 @@ class MundoScene extends Phaser.Scene {
     }).setOrigin(0.5);
 
     this.add.rectangle(1360, 858, 95, 20, 0x63b3ed, 0.5).setStrokeStyle(2, 0xffffff);
-    this.add.text(1360, 812, '✨ FUENTE DEL SANTUARIO', {
-      fontSize: '11px', fill: '#bee3f8'
-    }).setOrigin(0.5);
+    this.add.text(1360, 812, '✨ FUENTE DEL SANTUARIO', { fontSize: '11px', fill: '#bee3f8' }).setOrigin(0.5);
 
     if (this.estado.atajos.atajoAbismo) {
       const pAb = this.physics.add.staticSprite(1780, 820, 'portalZona').setTint(0xb794f4);
-      this.add.text(1780, 756, '⚡ ATAJO: EL ABISMO', { fontSize: '11px', fill: '#b794f4', stroke: '#000', strokeThickness: 3 }).setOrigin(0.5);
+      this.add.text(1780, 756, '⚡ ATAJO: EL ABISMO', {
+        fontSize: '11px', fill: '#b794f4', stroke: '#000', strokeThickness: 3
+      }).setOrigin(0.5);
       this.physics.add.overlap(this.tate, pAb, () => {
         this.scene.start('MundoScene', { zona: 'abismo', estado: this.estado, spawnX: 1950 });
       });
     }
     if (this.estado.atajos.atajoEscalera) {
       const pEs = this.physics.add.staticSprite(2050, 820, 'portalZona').setTint(0x63b3ed);
-      this.add.text(2050, 756, '⚡ ATAJO: ESCALERA', { fontSize: '11px', fill: '#63b3ed', stroke: '#000', strokeThickness: 3 }).setOrigin(0.5);
+      this.add.text(2050, 756, '⚡ ATAJO: ESCALERA', {
+        fontSize: '11px', fill: '#63b3ed', stroke: '#000', strokeThickness: 3
+      }).setOrigin(0.5);
       this.physics.add.overlap(this.tate, pEs, () => {
         this.scene.start('MundoScene', { zona: 'escalera', estado: this.estado, spawnX: 1950 });
       });
@@ -876,7 +787,6 @@ class MundoScene extends Phaser.Scene {
     for (let i = 0; i < 10; i++) {
       const id = `${this.zonaKey}_${i}`;
       if (this.estado.guardianesMuertos[id]) continue;
-
       const ene = this.enemigos.create(380 + i * 175, 810, 'guardian_menor');
       ene.setCollideWorldBounds(true).setTint(cfg.color);
       ene.idUnico = id;
@@ -900,7 +810,6 @@ class MundoScene extends Phaser.Scene {
       jefe.hpMax = cfg.hp;
       jefe.dir = -1;
       jefe.atkTimer = 0;
-
       jefe.barBg = this.add.rectangle(jefe.x, jefe.y - 54, 124, 10, 0x11151f).setStrokeStyle(1, 0xf6e05e).setDepth(15);
       jefe.barFill = this.add.rectangle(jefe.x - 60, jefe.y - 54, 120, 6, cfg.color).setOrigin(0, 0.5).setDepth(16);
       jefe.txtNombre = this.add.text(jefe.x, jefe.y - 68, cfg.jefe, {
@@ -929,7 +838,6 @@ class MundoScene extends Phaser.Scene {
         this.scene.start('MundoScene', { zona: cfg.ant, estado: this.estado, spawnDer: true });
       });
     }
-
     if (cfg.sig) {
       const pDer = this.physics.add.staticSprite(this.MUNDO_W - 45, 820, 'portalZona');
       this.add.text(this.MUNDO_W - 55, 756, `${ZONAS[cfg.sig].corto} →`, {
@@ -982,7 +890,9 @@ class MundoScene extends Phaser.Scene {
     btnMapa.on('pointerdown', () => this.alternarMapa());
 
     const btnAudio = fix(this.add.rectangle(914, 24, 60, 28, 0x1a202c).setInteractive({ useHandCursor: true }).setStrokeStyle(1, 0xf6e05e));
-    this.txtAudio = fix(this.add.text(914, 24, AudioRetro.mute ? '🔇 OFF' : '🔊 ON', { fontSize: '10px', fontStyle: 'bold', fill: '#f6e05e' }).setOrigin(0.5));
+    this.txtAudio = fix(this.add.text(914, 24, AudioRetro.mute ? '🔇 OFF' : '🔊 ON', {
+      fontSize: '10px', fontStyle: 'bold', fill: '#f6e05e'
+    }).setOrigin(0.5));
     btnAudio.on('pointerdown', () => {
       const m = AudioRetro.alternarMute();
       this.txtAudio.setText(m ? '🔇 OFF' : '🔊 ON');
@@ -997,43 +907,28 @@ class MundoScene extends Phaser.Scene {
   }
 
   crearModalMapa() {
-    this.modalMapa = this.add.container(0, 0).setScrollFactor(0).setDepth(50).setVisible(false);
+    this.modalMapa = this.add.container(0, 0).setScrollFactor(0).setDepth(90).setVisible(false);
     const fondo = this.add.rectangle(480, 270, 880, 468, 0x060913, 0.98).setStrokeStyle(3, 0xf6e05e);
     const plano = this.add.graphics();
     dibujarMapaArquitectonico(plano, 70, 62, 620, 412, {
-      linea: 0xe2e8f0,
-      suave: 0x718096,
-      relleno: 0x1a202c,
-      cueva: 0x4a5568,
-      destacarZona: this.zonaKey
+      linea: 0xe2e8f0, suave: 0x718096, relleno: 0x1a202c, cueva: 0x4a5568, destacarZona: this.zonaKey
     });
-
     const titulo = this.add.text(795, 86, '🗺️ PLANO DEL\nSANTUARIO', {
       fontSize: '16px', fontStyle: 'bold', fill: '#f6e05e', align: 'center'
     }).setOrigin(0.5);
-
     const leyenda = this.add.text(795, 225, [
-      '▲ Cumbre / Cielo',
-      '═ Terrazas / Escalera',
-      '⌂ Aldea / Michilandia',
-      '▦ Galerías / Michiferno',
-      '⛰ Cuevas / Abismo',
-      '',
-      `Zona actual:`,
-      `• ${ZONAS[this.zonaKey].corto}`
-    ].join('\n'), {
-      fontSize: '11px', fill: '#e2e8f0', align: 'center', lineSpacing: 5
-    }).setOrigin(0.5);
-
+      '▲ Cumbre / Cielo', '═ Terrazas / Escalera', '⌂ Aldea / Michilandia',
+      '▦ Galerías / Michiferno', '⛰ Cuevas / Abismo', '',
+      'Zona actual:', `• ${ZONAS[this.zonaKey].corto}`
+    ].join('\n'), { fontSize: '11px', fill: '#e2e8f0', align: 'center', lineSpacing: 5 }).setOrigin(0.5);
     const cerrar = this.add.text(795, 442, '[Tab] o [🗺️ MAPA]\npara cerrar', {
       fontSize: '11px', fill: '#90cdf4', align: 'center'
     }).setOrigin(0.5);
-
     this.modalMapa.add([fondo, plano, titulo, leyenda, cerrar]);
   }
 
   crearModalAmuletos() {
-    this.modalAmuletos = this.add.container(0, 0).setScrollFactor(0).setDepth(52).setVisible(false);
+    this.modalAmuletos = this.add.container(0, 0).setScrollFactor(0).setDepth(100).setVisible(false);
     const fondo = this.add.rectangle(480, 270, 780, 400, 0x060913, 0.97).setStrokeStyle(3, 0xf6e05e);
     this.txtTituloAm = this.add.text(480, 96, '', {
       fontSize: '19px', fontStyle: 'bold', fill: '#f6e05e'
@@ -1042,37 +937,53 @@ class MundoScene extends Phaser.Scene {
 
     this.botonesAm = [];
     const lista = Object.values(AMULETOS_INFO);
+
+    this.toggleAmuletoPorIndice = (idx) => {
+      const am = lista[idx];
+      if (!am) return;
+      AudioRetro.iniciar();
+      const pos = this.estado.amuletosEquipados.indexOf(am.id);
+      if (pos >= 0) {
+        this.estado.amuletosEquipados.splice(pos, 1);
+        recalcularVidaMax(this.estado, false);
+      } else {
+        const usadas = this.estado.amuletosEquipados.reduce((acc, k) => acc + (AMULETOS_INFO[k]?.costo || 1), 0);
+        if (usadas + am.costo <= this.estado.ranurasMax) {
+          this.estado.amuletosEquipados.push(am.id);
+          recalcularVidaMax(this.estado, true);
+        } else {
+          this.dialogar('📿 No tienes suficientes ranuras libres (máx. 3 ranuras).');
+        }
+      }
+      guardarPartida(this.estado);
+      this.refrescarAmuletos();
+      this.actualizarHUD();
+    };
+
     lista.forEach((am, idx) => {
       const x = idx < 2 ? 295 : 665;
       const y = idx % 2 === 0 ? 195 : 305;
-      const card = this.add.rectangle(x, y, 310, 88, 0x1a202c).setStrokeStyle(2, 0x4a5568).setInteractive({ useHandCursor: true });
-      const lbl = this.add.text(x, y, '', { fontSize: '11px', fill: '#f7fafc', align: 'center', lineSpacing: 4 }).setOrigin(0.5);
 
-      card.on('pointerdown', () => {
-        AudioRetro.iniciar();
-        const pos = this.estado.amuletosEquipados.indexOf(am.id);
-        if (pos >= 0) {
-          this.estado.amuletosEquipados.splice(pos, 1);
-          recalcularVidaMax(this.estado, false);
-        } else {
-          const usadas = this.estado.amuletosEquipados.reduce((acc, k) => acc + (AMULETOS_INFO[k]?.costo || 1), 0);
-          if (usadas + am.costo <= this.estado.ranurasMax) {
-            this.estado.amuletosEquipados.push(am.id);
-            recalcularVidaMax(this.estado, true);
-          } else {
-            this.dialogar('📿 No tienes suficientes ranuras libres (máx. 3 ranuras).');
-          }
-        }
-        guardarPartida(this.estado);
-        this.refrescarAmuletos();
-        this.actualizarHUD();
-      });
+      const card = this.add.rectangle(x, y, 310, 88, 0x1a202c)
+        .setStrokeStyle(2, 0x4a5568)
+        .setInteractive({ useHandCursor: true });
 
-      this.botonesAm.push({ am, card, lbl });
+      const lbl = this.add.text(x, y, '', {
+        fontSize: '11px', fill: '#f7fafc', align: 'center', lineSpacing: 4
+      }).setOrigin(0.5);
+
+      card.on('pointerdown', () => this.toggleAmuletoPorIndice(idx));
+
+      this.botonesAm.push({ am, idx, card, lbl });
       this.modalAmuletos.add([card, lbl]);
     });
 
-    const cerrar = this.add.text(480, 428, 'Pulsa [B] o toca [📿 AMULETOS] para cerrar', {
+    this.input.keyboard.on('keydown-ONE', () => { if (this.amuletosAbierto) this.toggleAmuletoPorIndice(0); });
+    this.input.keyboard.on('keydown-TWO', () => { if (this.amuletosAbierto) this.toggleAmuletoPorIndice(1); });
+    this.input.keyboard.on('keydown-THREE', () => { if (this.amuletosAbierto) this.toggleAmuletoPorIndice(2); });
+    this.input.keyboard.on('keydown-FOUR', () => { if (this.amuletosAbierto) this.toggleAmuletoPorIndice(3); });
+
+    const cerrar = this.add.text(480, 428, 'Pulsa [1-4] o haz clic para equipar • [B] para cerrar', {
       fontSize: '12px', fill: '#90cdf4'
     }).setOrigin(0.5);
     this.modalAmuletos.add(cerrar);
@@ -1082,10 +993,10 @@ class MundoScene extends Phaser.Scene {
   refrescarAmuletos() {
     const usadas = this.estado.amuletosEquipados.reduce((acc, k) => acc + (AMULETOS_INFO[k]?.costo || 1), 0);
     this.txtTituloAm.setText(`📿 AMULETOS DE TATE — RANURAS: ${usadas}/${this.estado.ranurasMax}`);
-    this.botonesAm.forEach(({ am, card, lbl }) => {
+    this.botonesAm.forEach(({ am, idx, card, lbl }) => {
       const eq = tieneAmuleto(this.estado, am.id);
       card.setStrokeStyle(2, eq ? 0x68d391 : 0x4a5568).setFillStyle(eq ? 0x162822 : 0x1a202c);
-      lbl.setText(`${eq ? '✅ EQUIPADO' : '○ SIN EQUIPAR'} — ${am.nombre} (${am.costo} ranura)\n${am.desc}`);
+      lbl.setText(`[${idx + 1}] ${eq ? '✅ EQUIPADO' : '○ SIN EQUIPAR'} — ${am.nombre} (${am.costo} ranura)\n${am.desc}`);
     });
   }
 
@@ -1117,930 +1028,539 @@ class MundoScene extends Phaser.Scene {
     btn(58, 435, 28, '◀', () => this.tactil.izq = true, () => this.tactil.izq = false);
     btn(132, 435, 28, '▶', () => this.tactil.der = true, () => this.tactil.der = false);
     btn(95, 372, 24, '▲', () => this.tactil.arr = true, () => this.tactil.arr = false);
-    btn(95, 492, 22, '▼', () => this.tactil.abj = true, () => this.tactil.abj = false);
-
-    btn(892, 435, 30, 'SALTO', () => { this.jumpBuf = 120; });
-    btn(815, 445, 28, 'ESPADA', () => {
-      if (this.puedeAtacar && !this.enDash) {
-        let d = this.mirandoDer ? 'der' : 'izq';
-        if (this.tactil.arr) d = 'arr';
-        else if (this.tactil.abj && !this.tate.body.touching.down) d = 'abj';
-        this.atacar(d);
-      }
-    });
-    btn(892, 362, 24, 'DASH', () => { if (this.estado.habilidades.dash && this.puedeDash && !this.enDash) this.dash(); });
-    btn(822, 370, 24, 'RAYO', () => { if (this.estado.habilidades.rayo && !this.enDash && this.estado.alma >= 33) this.rayo(); });
-    btn(758, 370, 24, 'TORMENTA', () => { if (!this.enDash && this.estado.alma >= 66) this.tormenta(); });
-    btn(750, 445, 23, 'CURA', () => this.tactil.curar = true, () => this.tactil.curar = false);
-    btn(688, 445, 22, 'USAR', () => this.interactuarContextual());
+    btn(95, 492, 24, '▼', () => this.tactil.abj = true, () => this.tactil.abj = false);
+    btn(895, 435, 30, 'Z', () => this.intentarAtaque(), null);
+    btn(825, 455, 26, 'SALTO', () => { this.jumpBuf = 120; }, null);
+    btn(835, 385, 24, 'X', () => this.intentarDash(), null);
+    btn(905, 365, 24, 'C', () => this.intentarRayo(), null);
+    btn(765, 410, 24, 'Q', () => this.tactil.curar = true, () => this.tactil.curar = false);
   }
 
-  actualizarHUD() {
-    const s = this.estado;
-    const totalMuertos = Object.keys(s.guardianesMuertos).length;
-    const sellosTxt = s.sellos.map(ok => ok ? '✦' : '✧').join('');
-    this.txtHp.setText('♥'.repeat(s.vida) + '♡'.repeat(Math.max(0, s.vidaMax - s.vida)) + (s.modoDios ? ' [DIOS]' : ''));
-    this.barAlma.width = Math.max(0, (s.alma / 100) * 140);
-    this.txtStats.setText(`🪙 ${s.monedas} | ⚔️ Nv.${s.nivelEspada} (${calcularDanoEspada(s)}) | Sellos: ${sellosTxt} | ${totalMuertos}/40`);
-  }
-
-  dialogar(texto) {
+  dialogar(msg) {
     this.cajaDialogo.setVisible(true);
-    this.txtDialogo.setText(texto).setVisible(true);
-    this.time.delayedCall(2600, () => {
-      if (this.cajaDialogo && this.cajaDialogo.scene) {
+    this.txtDialogo.setText(msg).setVisible(true);
+    this.time.delayedCall(3400, () => {
+      if (this.cajaDialogo && this.txtDialogo) {
         this.cajaDialogo.setVisible(false);
         this.txtDialogo.setVisible(false);
       }
     });
   }
 
-  hitstop(ms) {
-    if (this.physics.world.isPaused) return;
-    this.physics.world.pause();
-    setTimeout(() => { if (this.scene && this.scene.isActive()) this.physics.world.resume(); }, ms);
+  actualizarHUD() {
+    const sellosCount = this.estado.sellos.filter(Boolean).length;
+    this.txtHp.setText(`♥ ${this.estado.vida}/${this.estado.vidaMax}   🪙 ${this.estado.monedas}`);
+    this.barAlma.width = Math.max(0, (this.estado.alma / 100) * 140);
+    this.txtStats.setText(`Espada Nv.${this.estado.nivelEspada} • Sellos ${sellosCount}/4${this.estado.modoDios ? ' • DIOS' : ''}`);
+    if (this.txtHerrero) {
+      const costo = 60 + this.estado.nivelEspada * 45;
+      this.txtHerrero.setText(`⚔️ HERRERO [R] (${costo} 🪙)`);
+    }
   }
 
-  interactuarContextual() {
-    if (ZONAS[this.zonaKey].aldea) {
-      if (Math.abs(this.tate.x - 520) < 75) {
-        const sigZona = ['abismo', 'michiferno', 'escalera', 'cielo'].find(z => !this.estado.mapas[z]);
-        if (!sigZona) {
-          this.dialogar('🗺️ Cartógrafo: "Ya posees todos mis mapas del Santuario Celestial."');
-        } else if (this.estado.monedas >= 30) {
-          this.estado.monedas -= 30;
-          this.estado.mapas[sigZona] = true;
-          AudioRetro.moneda();
-          guardarPartida(this.estado);
-          this.actualizarHUD();
-          this.dialogar(`🗺️ Cartógrafo: "Aquí tienes el mapa de ${ZONAS[sigZona].corto}. Pulsa [Tab] para verlo."`);
-        } else {
-          this.dialogar('🗺️ Cartógrafo: "Necesitas 30 🪙 para comprar el siguiente mapa."');
-        }
-      } else if (Math.abs(this.tate.x - 940) < 75) {
-        const costo = this.estado.nivelEspada * 30;
-        if (this.estado.nivelEspada >= 10) {
-          this.dialogar('⚔️ Herrero: "Tu Espada de Miaucero está al máximo (Nv.10)."');
-        } else if (this.estado.monedas >= costo) {
-          this.estado.monedas -= costo;
-          this.estado.nivelEspada++;
-          AudioRetro.faseUp();
-          guardarPartida(this.estado);
-          this.actualizarHUD();
-          this.dialogar(`⚔️ Herrero: "¡Espada forjada a Nivel ${this.estado.nivelEspada}!"`);
-        } else {
-          this.dialogar(`⚔️ Herrero: "Reúne ${costo} 🪙 para mejorar la espada."`);
+  hitstop(ms) {
+    this.physics.world.pause();
+    this.time.delayedCall(ms, () => {
+      if (this.physics && this.physics.world) this.physics.world.resume();
+    });
+  }
+
+  intentarAtaque() {
+    if (!this.puedeAtacar || this.mapaAbierto || this.amuletosAbierto) return;
+    this.puedeAtacar = false;
+    AudioRetro.espada();
+
+    const abajo = this.cursors.down.isDown || this.keys.S.isDown || this.tactil.abj;
+    const dir = this.mirandoDer ? 1 : -1;
+    const hx = abajo ? this.tate.x : this.tate.x + dir * 46;
+    const hy = abajo ? this.tate.y + 38 : this.tate.y;
+
+    this.espadaVis.setPosition(hx, hy).setFlipX(!this.mirandoDer).setAngle(abajo ? 90 : 0).setVisible(true);
+    this.arcoVis.setPosition(hx, hy).setFlipX(!this.mirandoDer).setAngle(abajo ? 90 : 0).setVisible(true);
+
+    let golpeoAlgo = false;
+    const dano = calcularDanoEspada(this.estado);
+
+    this.enemigos.children.each((e) => {
+      if (!e.active) return;
+      if (Phaser.Math.Distance.Between(hx, hy, e.x, e.y) < 64) {
+        golpeoAlgo = true;
+        this.danarEnemigo(e, dano, this.tate.x);
+        if (abajo && this.estado.habilidades.pogo) {
+          this.tate.setVelocityY(-460);
+          this.saltosAire = 1;
+          AudioRetro.pogo();
         }
       }
-    } else if (this.zonaKey === 'abismo' || this.zonaKey === 'escalera') {
-      if (Math.abs(this.tate.x - 2050) < 75) {
-        const k = this.zonaKey === 'abismo' ? 'atajoAbismo' : 'atajoEscalera';
-        if (!this.estado.atajos[k]) {
-          this.estado.atajos[k] = true;
-          if (this.palancaObj) this.palancaObj.setTint(0x68d391);
-          AudioRetro.faseUp();
+    });
+
+    if (this.sombraSprite && this.sombraSprite.active) {
+      if (Phaser.Math.Distance.Between(hx, hy, this.sombraSprite.x, this.sombraSprite.y) < 68) {
+        golpeoAlgo = true;
+        this.estado.monedas += this.estado.sombra?.monedas || 0;
+        this.estado.sombra = null;
+        this.sombraSprite.destroy();
+        AudioRetro.moneda();
+        this.dialogar('👻 Recuperaste tu sombra y tus monedas.');
+        guardarPartida(this.estado);
+        this.actualizarHUD();
+      }
+    }
+
+    if (golpeoAlgo) {
+      const extraAlma = tieneAmuleto(this.estado, 'chispaArcana') ? 22 : 12;
+      this.estado.alma = Math.min(100, this.estado.alma + extraAlma);
+      this.hitstop(35);
+      this.actualizarHUD();
+    }
+
+    this.time.delayedCall(120, () => {
+      this.espadaVis.setVisible(false);
+      this.arcoVis.setVisible(false);
+    });
+    this.time.delayedCall(220, () => {
+      this.puedeAtacar = true;
+    });
+  }
+
+  intentarDash() {
+    if (!this.estado.habilidades.dash && !this.estado.modoDios) return;
+    if (!this.puedeDash || this.enDash || this.mapaAbierto || this.amuletosAbierto) return;
+    this.enDash = true;
+    this.puedeDash = false;
+    this.invulnerable = true;
+    AudioRetro.dash();
+
+    const vel = tieneAmuleto(this.estado, 'pasoViento') ? 740 : 580;
+    const dir = this.mirandoDer ? 1 : -1;
+    this.tate.body.setAllowGravity(false);
+    this.tate.setVelocity(dir * vel, 0);
+
+    this.time.delayedCall(170, () => {
+      this.enDash = false;
+      this.tate.body.setAllowGravity(true);
+      this.tate.setVelocityX(0);
+    });
+
+    const cd = tieneAmuleto(this.estado, 'pasoViento') ? 420 : 680;
+    this.time.delayedCall(cd, () => {
+      this.puedeDash = true;
+      this.invulnerable = false;
+    });
+  }
+
+  intentarRayo() {
+    if (!this.estado.habilidades.rayo && !this.estado.modoDios) return;
+    if (this.estado.alma < 33 || this.mapaAbierto || this.amuletosAbierto) return;
+    this.estado.alma -= 33;
+    AudioRetro.hechizo();
+    const dir = this.mirandoDer ? 1 : -1;
+    const r = this.rayosTate.create(this.tate.x + dir * 48, this.tate.y, 'rayoTate');
+    r.setFlipX(!this.mirandoDer).setVelocityX(dir * 660);
+    r.hits = new Set();
+    this.time.delayedCall(750, () => { if (r.active) r.destroy(); });
+    this.actualizarHUD();
+  }
+
+  intentarTormenta() {
+    if (!this.estado.habilidades.tormenta && !this.estado.modoDios) return;
+    if (this.estado.alma < 66 || this.mapaAbierto || this.amuletosAbierto) return;
+    this.estado.alma -= 66;
+    AudioRetro.tormenta();
+    const tor = this.tormentasTate.create(this.tate.x, this.tate.y - 12, 'tormentaAlma');
+    tor.setVelocity(0, 0);
+    tor.hits = new Set();
+    this.tweens.add({ targets: tor, scale: 2.3, alpha: 0, duration: 380, onComplete: () => tor.destroy() });
+    this.actualizarHUD();
+  }
+
+  danarEnemigo(e, dano, origenX) {
+    if (!e.active) return;
+    e.hp -= dano;
+    AudioRetro.impacto();
+    e.setTint(0xffffff);
+    e.setVelocityX(e.x < origenX ? -180 : 180);
+    this.time.delayedCall(90, () => { if (e.active) e.setTint(e.esJefe ? 0xffffff : ZONAS[this.zonaKey].color); });
+
+    if (e.esJefe && e.barFill) {
+      e.barFill.width = Math.max(0, (e.hp / e.hpMax) * 120);
+    }
+
+    if (e.hp <= 0) {
+      this.estado.monedas += e.esJefe ? 85 : 15;
+      if (!e.esJefe && e.idUnico) {
+        this.estado.guardianesMuertos[e.idUnico] = true;
+      }
+      if (e.esJefe) {
+        this.estado.sellos[e.idx] = true;
+        if (e.premioHab) this.estado.habilidades[e.premioHab] = true;
+        if (e.idx === 2) this.estado.habilidades.tormenta = true;
+        if (e.barBg) e.barBg.destroy();
+        if (e.barFill) e.barFill.destroy();
+        if (e.txtNombre) e.txtNombre.destroy();
+        this.dialogar(`👑 ${e.nombre} derrotado — Obtuviste: ${e.premioNombre}`);
+      }
+      e.destroy();
+      guardarPartida(this.estado);
+      this.actualizarHUD();
+    }
+  }
+
+  recibirDano(cant, origenX) {
+    if (this.invulnerable || this.enDash || this.estado.modoDios) return;
+    this.invulnerable = true;
+    this.tiempoCurando = 0;
+    this.estado.vida = Math.max(0, this.estado.vida - cant);
+    AudioRetro.dano();
+    this.cameras.main.shake(170, 0.012);
+    this.tate.setTint(0xff6b6b);
+    this.tate.setVelocity(this.tate.x < origenX ? -240 : 240, -240);
+    this.actualizarHUD();
+
+    if (this.estado.vida <= 0) {
+      this.estado.sombra = { zona: this.zonaKey, x: this.tate.x, y: this.tate.y, monedas: this.estado.monedas };
+      this.estado.monedas = 0;
+      this.estado.vida = this.estado.vidaMax;
+      guardarPartida(this.estado);
+      this.scene.start('MundoScene', { zona: 'michilandia', estado: this.estado, spawnX: 1360 });
+      return;
+    }
+
+    this.time.delayedCall(900, () => {
+      if (this.tate && this.tate.active) {
+        this.tate.clearTint();
+        this.invulnerable = false;
+      }
+    });
+  }
+
+  interactuarAldea() {
+    if (this.zonaKey === 'michilandia') {
+      if (Phaser.Math.Distance.Between(this.tate.x, this.tate.y, 520, 844) < 95) {
+        this.estado.mapas = { michilandia: true, abismo: true, michiferno: true, escalera: true, cielo: true };
+        guardarPartida(this.estado);
+        this.dialogar('🗺️ Cartógrafo: Tu plano completo del Santuario está actualizado [Tab].');
+        return;
+      }
+      if (Phaser.Math.Distance.Between(this.tate.x, this.tate.y, 940, 844) < 95) {
+        const costo = 60 + this.estado.nivelEspada * 45;
+        if (this.estado.nivelEspada >= 4) {
+          this.dialogar('⚔️ Herrero: Tu espada miaucera ya alcanzó su máximo nivel.');
+        } else if (this.estado.monedas >= costo) {
+          this.estado.monedas -= costo;
+          this.estado.nivelEspada += 1;
+          AudioRetro.curar();
           guardarPartida(this.estado);
-          this.dialogar('⚙️ ¡Has abierto un atajo permanente hacia Michilandia!');
+          this.actualizarHUD();
+          this.dialogar(`⚔️ Espada mejorada a Nivel ${this.estado.nivelEspada}.`);
+        } else {
+          this.dialogar(`⚔️ Necesitas ${costo} monedas para mejorar la espada.`);
         }
+        return;
+      }
+    }
+
+    if ((this.zonaKey === 'abismo' || this.zonaKey === 'escalera') && this.palancaObj) {
+      if (Phaser.Math.Distance.Between(this.tate.x, this.tate.y, this.palancaObj.x, this.palancaObj.y) < 95) {
+        const keyAtajo = this.zonaKey === 'abismo' ? 'atajoAbismo' : 'atajoEscalera';
+        this.estado.atajos[keyAtajo] = true;
+        this.palancaObj.setTint(0x68d391);
+        AudioRetro.curar();
+        guardarPartida(this.estado);
+        this.dialogar('⚙️ Atajo activado hacia Michilandia.');
       }
     }
   }
 
   update(time, delta) {
-    if (Phaser.Input.Keyboard.JustDown(this.keys.TAB)) this.alternarMapa();
-    if (Phaser.Input.Keyboard.JustDown(this.keys.B)) this.alternarAmuletos();
-    if (this.mapaAbierto || this.amuletosAbierto) return;
+    if (Phaser.Input.Keyboard.JustDown(this.keys.TAB) || Phaser.Input.Keyboard.JustDown(this.keys.M)) {
+      this.alternarMapa();
+    }
+    if (Phaser.Input.Keyboard.JustDown(this.keys.B)) {
+      this.alternarAmuletos();
+    }
+    if (this.mapaAbierto || this.amuletosAbierto) {
+      this.tate.setVelocityX(0);
+      return;
+    }
 
     if (esCreador()) {
       if (Phaser.Input.Keyboard.JustDown(this.keys.P)) {
         this.estado.modoDios = !this.estado.modoDios;
-        this.estado.vida = this.estado.vidaMax;
-        this.estado.alma = 100;
-        this.estado.monedas = 9999;
+        this.dialogar(this.estado.modoDios ? '🛠️ Modo Dios activado.' : '🛠️ Modo Dios desactivado.');
         this.actualizarHUD();
-        this.dialogar(this.estado.modoDios ? '🛠️ MODO DIOS + 9999 MONEDAS ACTIVO' : '🛠️ MODO DIOS DESACTIVADO');
       }
       if (Phaser.Input.Keyboard.JustDown(this.keys.O)) {
-        this.estado.sellos = [true, true, true, true];
         this.estado.habilidades = { dash: true, pogo: true, rayo: true, dobleSalto: true, tormenta: true };
-        this.estado.amuletosEquipados = ['filoAstral', 'chispaArcana', 'pasoViento'];
-        this.estado.nivelEspada = 10;
-        recalcularVidaMax(this.estado, true);
+        this.estado.sellos = [true, true, true, true];
+        this.estado.nivelEspada = 4;
+        this.estado.monedas += 500;
         guardarPartida(this.estado);
         this.actualizarHUD();
-        this.dialogar('🛠️ TODO DESBLOQUEADO + COMBINACIÓN IMPOSIBLE EQUIPADA');
+        this.dialogar('🛠️ Todo desbloqueado.');
       }
       if (Phaser.Input.Keyboard.JustDown(this.keys.I)) {
-        this.estado.sellos = [true, true, true, true];
-        this.scene.start('ArenaJefeScene', { estado: this.estado, modoImposible: true });
+        this.scene.start('ArenaJefeScene', { estado: this.estado, modoImposible: false });
         return;
       }
     }
 
-    if (Phaser.Input.Keyboard.JustDown(this.keys.T)) {
-      this.tactilActivo = !this.tactilActivo;
-      this.grupoTactil.setVisible(this.tactilActivo);
-    }
-
-    if (Phaser.Input.Keyboard.JustDown(this.keys.E) || Phaser.Input.Keyboard.JustDown(this.keys.R)) {
-      this.interactuarContextual();
-    }
-
-    if (ZONAS[this.zonaKey].aldea && Math.abs(this.tate.x - 1360) < 55 && (this.estado.vida < this.estado.vidaMax || this.estado.alma < 100)) {
-      this.estado.vida = this.estado.vidaMax;
-      this.estado.alma = 100;
-      AudioRetro.curar();
-      guardarPartida(this.estado);
-      this.actualizarHUD();
-      this.dialogar('✨ La Fuente del Santuario ha restaurado tu Vida y tu Alma.');
-    }
-
-    this.enemigos.children.iterate(e => {
-      if (!e || !e.active) return;
-      if (!e.esJefe) {
-        e.iaTimer += delta;
-        const dist = Phaser.Math.Distance.Between(e.x, e.y, this.tate.x, this.tate.y);
-        if (e.tipoIA === 'perseguidor' && dist < 340) {
-          e.setVelocityX(this.tate.x < e.x ? -155 : 155);
-        } else if (e.tipoIA === 'saltador' && e.iaTimer > 1400 && e.body.touching.down) {
-          e.iaTimer = 0;
-          e.setVelocity(this.tate.x < e.x ? -140 : 140, -480);
-        } else if (e.tipoIA === 'tirador' && dist < 420 && e.iaTimer > 1900) {
-          e.iaTimer = 0;
-          const orb = this.proyEne.create(e.x, e.y, 'orbeAzul');
-          orb.setVelocityX(this.tate.x < e.x ? -260 : 260);
-          this.time.delayedCall(1600, () => { if (orb.active) orb.destroy(); });
-        } else {
-          if (e.iaTimer > 1500) { e.iaTimer = 0; e.dir *= -1; }
-          e.setVelocityX(e.dir * 95);
-        }
-      } else {
-        if (e.barBg) {
-          e.barBg.setPosition(e.x, e.y - 54);
-          e.barFill.setPosition(e.x - 60, e.y - 54).width = Math.max(0, (e.hp / e.hpMax) * 120);
-          e.txtNombre.setPosition(e.x, e.y - 68);
-        }
-        e.atkTimer += delta;
-        const dist = Phaser.Math.Distance.Between(e.x, e.y, this.tate.x, this.tate.y);
-        if (dist < 640 && e.atkTimer > 1750) {
-          e.atkTimer = 0;
-          const d = this.tate.x < e.x ? -1 : 1;
-          e.setTint(0xf56565);
-          AudioRetro.telegrafo();
-          this.time.delayedCall(550, () => {
-            if (!e.active) return;
-            e.clearTint();
-            if (e.idx === 0) {
-              e.setVelocityX(d * 440);
-              this.time.delayedCall(550, () => { if (e.active) e.setVelocityX(0); });
-            } else if (e.idx === 1) {
-              [-0.22, 0, 0.22].forEach(ang => {
-                const o = this.proyEne.create(e.x, e.y, 'orbeAzul').setTint(0xf56565);
-                this.physics.velocityFromRotation(d > 0 ? ang : Math.PI - ang, 340, o.body.velocity);
-                this.time.delayedCall(1800, () => { if (o.active) o.destroy(); });
-              });
-            } else if (e.idx === 2) {
-              e.setVelocity(d * 220, -620);
-              const o = this.proyEne.create(this.tate.x, e.y - 180, 'lanzaCielo').setVelocityY(360);
-              this.time.delayedCall(1800, () => { if (o.active) o.destroy(); });
-            } else {
-              for (let k = 0; k < 6; k++) {
-                const a = (Math.PI * 2 / 6) * k;
-                const o = this.proyEne.create(e.x, e.y, 'orbeAzul').setTint(0xf6e05e);
-                this.physics.velocityFromRotation(a, 290, o.body.velocity);
-                this.time.delayedCall(1800, () => { if (o.active) o.destroy(); });
-              }
-            }
-          });
-        }
+    if (this.zonaKey === 'michilandia' && Phaser.Math.Distance.Between(this.tate.x, this.tate.y, 1360, 858) < 85) {
+      if (this.estado.vida < this.estado.vidaMax || this.estado.alma < 66) {
+        this.estado.vida = this.estado.vidaMax;
+        this.estado.alma = Math.max(this.estado.alma, 66);
+        guardarPartida(this.estado);
+        this.actualizarHUD();
       }
-    });
+    }
+
+    if (Phaser.Input.Keyboard.JustDown(this.keys.E)) this.interactuarAldea();
+    if (Phaser.Input.Keyboard.JustDown(this.keys.R) && this.zonaKey === 'michilandia') {
+      this.tate.x = 940;
+      this.interactuarAldea();
+    }
+    if (Phaser.Input.Keyboard.JustDown(this.keys.Z) || Phaser.Input.Keyboard.JustDown(this.keys.J)) this.intentarAtaque();
+    if (Phaser.Input.Keyboard.JustDown(this.keys.X) || Phaser.Input.Keyboard.JustDown(this.keys.SHIFT)) this.intentarDash();
+    if (Phaser.Input.Keyboard.JustDown(this.keys.C) || Phaser.Input.Keyboard.JustDown(this.keys.K)) this.intentarRayo();
+    if (Phaser.Input.Keyboard.JustDown(this.keys.V)) this.intentarTormenta();
 
     const izq = this.cursors.left.isDown || this.keys.A.isDown || this.tactil.izq;
     const der = this.cursors.right.isDown || this.keys.D.isDown || this.tactil.der;
-    const arr = this.cursors.up.isDown || this.keys.W.isDown || this.tactil.arr;
-    const abj = this.cursors.down.isDown || this.keys.S.isDown || this.tactil.abj;
-    const jumpDown = Phaser.Input.Keyboard.JustDown(this.cursors.up) || Phaser.Input.Keyboard.JustDown(this.keys.W) || Phaser.Input.Keyboard.JustDown(this.keys.SPACE);
-    const jumpUp = Phaser.Input.Keyboard.JustUp(this.cursors.up) || Phaser.Input.Keyboard.JustUp(this.keys.W) || Phaser.Input.Keyboard.JustUp(this.keys.SPACE);
-    const suelo = this.tate.body.touching.down;
+    const saltoDown = Phaser.Input.Keyboard.JustDown(this.cursors.up) || Phaser.Input.Keyboard.JustDown(this.keys.W) || Phaser.Input.Keyboard.JustDown(this.keys.SPACE);
+    if (saltoDown) this.jumpBuf = 120;
 
-    if (suelo) {
+    const enSuelo = this.tate.body.blocked.down || this.tate.body.touching.down;
+    if (enSuelo) {
       this.coyote = 110;
       this.saltosAire = 0;
     } else {
       this.coyote = Math.max(0, this.coyote - delta);
     }
-    this.jumpBuf = jumpDown ? 120 : Math.max(0, this.jumpBuf - delta);
-
-    this.auraCura.setPosition(this.tate.x, this.tate.y);
-    const velCura = tieneAmuleto(this.estado, 'corazonMiaucero') ? 1300 : 1000;
-    if ((this.keys.Q.isDown || this.keys.H.isDown || this.tactil.curar) && suelo && !this.enDash && this.estado.alma >= 33 && this.estado.vida < this.estado.vidaMax) {
-      this.tate.setVelocityX(0);
-      this.tiempoCurando += delta;
-      const pct = Math.min(1, this.tiempoCurando / velCura);
-      this.auraCura.setAlpha(0.25 + pct * 0.45).setScale(0.6 + pct * 0.7);
-      if (this.tiempoCurando >= velCura) {
-        this.tiempoCurando = 0;
-        this.auraCura.setAlpha(0);
-        this.estado.alma -= 33;
-        this.estado.vida++;
-        AudioRetro.curar();
-        this.chispas(this.tate.x, this.tate.y, 0xffffff, 14);
-        guardarPartida(this.estado);
-        this.actualizarHUD();
-      }
-      return;
-    } else {
-      this.tiempoCurando = 0;
-      this.auraCura.setAlpha(0);
-    }
-
-    if ((Phaser.Input.Keyboard.JustDown(this.keys.X) || Phaser.Input.Keyboard.JustDown(this.keys.SHIFT)) && this.estado.habilidades.dash && this.puedeDash && !this.enDash) {
-      this.dash();
-    }
+    this.jumpBuf = Math.max(0, this.jumpBuf - delta);
 
     if (!this.enDash) {
-      if (izq) {
-        this.tate.setVelocityX(-320);
+      if (izq && !der) {
+        this.tate.setVelocityX(-290);
         this.mirandoDer = false;
         this.tate.setFlipX(true);
-        if (suelo) this.tate.play('tate_caminar', true);
-      } else if (der) {
-        this.tate.setVelocityX(320);
+        if (enSuelo) this.tate.play('tate_caminar', true);
+      } else if (der && !izq) {
+        this.tate.setVelocityX(290);
         this.mirandoDer = true;
         this.tate.setFlipX(false);
-        if (suelo) this.tate.play('tate_caminar', true);
+        if (enSuelo) this.tate.play('tate_caminar', true);
       } else {
         this.tate.setVelocityX(0);
-        if (suelo) { this.tate.stop(); this.tate.setTexture('tate_0'); }
-      }
-      if (!suelo) { this.tate.stop(); this.tate.setTexture('tate_jump'); }
-
-      if (this.jumpBuf > 0) {
-        if (this.coyote > 0) {
-          this.jumpBuf = 0;
-          this.coyote = 0;
-          AudioRetro.salto();
-          this.tate.setVelocityY(-690);
-        } else if (this.estado.habilidades.dobleSalto && this.saltosAire < 1) {
-          this.jumpBuf = 0;
-          this.saltosAire++;
-          AudioRetro.salto();
-          this.chispas(this.tate.x, this.tate.y + 14, 0xf6e05e, 8);
-          this.tate.setVelocityY(-640);
+        if (enSuelo) {
+          this.tate.anims.stop();
+          this.tate.setTexture('tate_0');
         }
       }
-      if (jumpUp && this.tate.body.velocity.y < -220) {
-        this.tate.setVelocityY(this.tate.body.velocity.y * 0.48);
+      if (!enSuelo) this.tate.setTexture('tate_jump');
+    }
+
+    if (this.jumpBuf > 0) {
+      if (this.coyote > 0) {
+        this.tate.setVelocityY(-540);
+        this.jumpBuf = 0;
+        this.coyote = 0;
+        AudioRetro.salto();
+      } else if ((this.estado.habilidades.dobleSalto || this.estado.modoDios) && this.saltosAire < 1) {
+        this.tate.setVelocityY(-490);
+        this.saltosAire++;
+        this.jumpBuf = 0;
+        AudioRetro.salto();
       }
-      this.tate.body.setGravityY(this.tate.body.velocity.y > 0 ? 520 : 0);
     }
 
-    if ((Phaser.Input.Keyboard.JustDown(this.keys.Z) || Phaser.Input.Keyboard.JustDown(this.keys.J)) && this.puedeAtacar && !this.enDash) {
-      let d = this.mirandoDer ? 'der' : 'izq';
-      if (arr) d = 'arr';
-      else if (abj && !suelo && this.estado.habilidades.pogo) d = 'abj';
-      this.atacar(d);
-    }
-
-    if ((Phaser.Input.Keyboard.JustDown(this.keys.C) || Phaser.Input.Keyboard.JustDown(this.keys.K)) && this.estado.habilidades.rayo && !this.enDash && this.estado.alma >= 33) {
-      this.rayo();
-    }
-
-    if (Phaser.Input.Keyboard.JustDown(this.keys.V) && !this.enDash && this.estado.alma >= 66) {
-      this.tormenta();
-    }
-  }
-
-  dash() {
-    this.enDash = true;
-    this.puedeDash = false;
-    AudioRetro.dash();
-    const velDash = tieneAmuleto(this.estado, 'pasoViento') ? 860 : 720;
-    const cdDash = tieneAmuleto(this.estado, 'pasoViento') ? 420 : 700;
-    this.tate.setAlpha(0.55).setTint(0x63b3ed);
-    this.tate.body.setGravityY(0);
-    this.tate.setVelocity(this.mirandoDer ? velDash : -velDash, 0);
-    this.time.delayedCall(175, () => {
-      this.enDash = false;
-      this.tate.setAlpha(1);
-      if (!this.invulnerable) this.tate.clearTint();
-      this.tate.setVelocityX(0);
-    });
-    this.time.delayedCall(cdDash, () => { this.puedeDash = true; });
-  }
-
-  atacar(dir) {
-    this.puedeAtacar = false;
-    AudioRetro.espada();
-    let hx = this.tate.x, hy = this.tate.y, ang = 0;
-    if (dir === 'der') { hx += 42; ang = 0; }
-    else if (dir === 'izq') { hx -= 42; ang = Math.PI; }
-    else if (dir === 'arr') { hy -= 44; ang = -Math.PI / 2; }
-    else if (dir === 'abj') { hy += 44; ang = Math.PI / 2; }
-
-    this.espadaVis.setPosition(hx, hy).setRotation(ang).setVisible(true);
-    this.arcoVis.setPosition(hx, hy).setRotation(ang).setVisible(true);
-
-    if (this.sombraSprite && this.sombraSprite.active && Phaser.Math.Distance.Between(hx, hy, this.sombraSprite.x, this.sombraSprite.y) < 76) {
-      const rec = this.estado.sombra.monedas;
-      this.estado.monedas += rec;
-      this.estado.alma = 100;
-      this.estado.sombra = null;
-      this.sombraSprite.destroy();
-      AudioRetro.faseUp();
-      guardarPartida(this.estado);
-      this.actualizarHUD();
-      this.dialogar(`👻 ¡Sombra purificada! Has recuperado tus ${rec} 🪙 y tu Alma.`);
-    }
-
-    const dmg = calcularDanoEspada(this.estado);
-    const ganAlma = tieneAmuleto(this.estado, 'chispaArcana') ? 30 : 20;
-    this.enemigos.children.iterate(e => {
-      if (!e || !e.active) return;
-      if (Phaser.Math.Distance.Between(hx, hy, e.x, e.y) < 76) {
-        AudioRetro.impacto();
-        this.hitstop(28);
-        this.danarEnemigo(e, dmg, hx);
-        this.estado.alma = Math.min(100, this.estado.alma + ganAlma);
+    const curando = this.keys.Q.isDown || this.keys.H.isDown || this.tactil.curar;
+    if (curando && enSuelo && this.estado.vida < this.estado.vidaMax && this.estado.alma >= 33) {
+      const req = tieneAmuleto(this.estado, 'corazonMiaucero') ? 760 : 1000;
+      this.tiempoCurando += delta;
+      this.auraCura.setPosition(this.tate.x, this.tate.y).setFillStyle(0xfefcbf, 0.35);
+      if (this.tiempoCurando >= req) {
+        this.tiempoCurando = 0;
+        this.estado.alma -= 33;
+        this.estado.vida = Math.min(this.estado.vidaMax, this.estado.vida + 1);
+        AudioRetro.curar();
         this.actualizarHUD();
-        if (dir === 'abj') {
-          AudioRetro.pogo();
-          this.tate.setVelocityY(-610);
-          this.puedeDash = true;
+      }
+    } else {
+      this.tiempoCurando = 0;
+      this.auraCura.setFillStyle(0xffffff, 0);
+    }
+
+    this.enemigos.children.each((e) => {
+      if (!e.active) return;
+      if (e.esJefe) {
+        const dist = this.tate.x - e.x;
+        e.dir = dist >= 0 ? 1 : -1;
+        e.setFlipX(e.dir < 0);
+        e.setVelocityX(Math.abs(dist) > 150 ? e.dir * 120 : 0);
+        e.atkTimer += delta;
+        if (e.atkTimer > 2100) {
+          e.atkTimer = 0;
+          const p = this.proyEne.create(e.x, e.y - 10, 'orbeAzul');
+          p.setVelocityX(e.dir * 320);
+          this.time.delayedCall(2500, () => { if (p.active) p.destroy(); });
+        }
+        if (e.barBg && e.barFill && e.txtNombre) {
+          e.barBg.setPosition(e.x, e.y - 54);
+          e.barFill.setPosition(e.x - 60, e.y - 54);
+          e.txtNombre.setPosition(e.x, e.y - 68);
+        }
+      } else {
+        e.iaTimer += delta;
+        if (e.tipoIA === 'perseguidor' && Phaser.Math.Distance.Between(e.x, e.y, this.tate.x, this.tate.y) < 340) {
+          e.dir = this.tate.x >= e.x ? 1 : -1;
+          e.setVelocityX(e.dir * 130);
         } else {
-          this.tate.setVelocityX(dir === 'der' ? -150 : (dir === 'izq' ? 150 : 0));
+          if (e.x < 180) e.dir = 1;
+          if (e.x > this.MUNDO_W - 180) e.dir = -1;
+          e.setVelocityX(e.dir * 85);
+        }
+        if (e.tipoIA === 'saltador' && e.body.blocked.down && e.iaTimer > 2100) {
+          e.iaTimer = 0;
+          e.setVelocityY(-390);
+        }
+        if (e.tipoIA === 'tirador' && e.iaTimer > 2600) {
+          e.iaTimer = 0;
+          const p = this.proyEne.create(e.x, e.y, 'orbeAzul');
+          p.setVelocityX((this.tate.x >= e.x ? 1 : -1) * 260);
+          this.time.delayedCall(2400, () => { if (p.active) p.destroy(); });
         }
       }
     });
-
-    this.proyEne.children.iterate(p => {
-      if (!p || !p.active) return;
-      if (Phaser.Math.Distance.Between(hx, hy, p.x, p.y) < 58) {
-        this.chispas(p.x, p.y, 0xf6e05e, 7);
-        p.destroy();
-        if (dir === 'abj') { AudioRetro.pogo(); this.tate.setVelocityY(-610); this.puedeDash = true; }
-      }
-    });
-
-    this.time.delayedCall(115, () => { this.espadaVis.setVisible(false); this.arcoVis.setVisible(false); });
-    this.time.delayedCall(210, () => { this.puedeAtacar = true; });
-  }
-
-  rayo() {
-    this.estado.alma -= 33;
-    this.actualizarHUD();
-    AudioRetro.hechizo();
-    const d = this.mirandoDer ? 1 : -1;
-    const r = this.rayosTate.create(this.tate.x + d * 36, this.tate.y, 'rayoTate');
-    r.setFlipX(!this.mirandoDer).setVelocityX(d * 860);
-    r.hits = new Set();
-    this.time.delayedCall(1100, () => { if (r.active) r.destroy(); });
-  }
-
-  tormenta() {
-    this.estado.alma -= 66;
-    this.actualizarHUD();
-    AudioRetro.tormenta();
-    this.cameras.main.shake(160, 0.015);
-    const tObj = this.tormentasTate.create(this.tate.x, this.tate.y - 10, 'tormentaAlma').setScale(1.8);
-    tObj.hits = new Set();
-    this.tweens.add({
-      targets: tObj,
-      scale: 2.8,
-      alpha: 0,
-      duration: 360,
-      onComplete: () => tObj.destroy()
-    });
-  }
-
-  danarEnemigo(e, dmg, hitX) {
-    e.hp -= dmg;
-    e.setTintFill(0xffffff);
-    if (!e.esJefe) e.setVelocityX(e.x < hitX ? -180 : 180);
-    this.chispas(e.x, e.y, 0xfefcbf, 8);
-    this.time.delayedCall(75, () => {
-      if (e.active) e.clearTint();
-    });
-
-    if (e.hp <= 0) {
-      if (e.esJefe) {
-        this.estado.sellos[e.idx] = true;
-        this.estado.habilidades[e.premioHab] = true;
-        this.estado.monedas += 65;
-        if (e.barBg) { e.barBg.destroy(); e.barFill.destroy(); e.txtNombre.destroy(); }
-        AudioRetro.faseUp();
-        this.cameras.main.shake(260, 0.02);
-        guardarPartida(this.estado);
-        this.dialogar(`✦ ¡${e.nombre} VENCIDO! Habilidad: ${e.premioNombre} (+65 🪙)`);
-      } else {
-        this.estado.guardianesMuertos[e.idUnico] = true;
-        this.estado.monedas += 14;
-        AudioRetro.moneda();
-        guardarPartida(this.estado);
-      }
-      this.chispas(e.x, e.y, 0xf6e05e, 18);
-      e.destroy();
-      this.actualizarHUD();
-    }
-  }
-
-  recibirDano(cant, srcX) {
-    if (this.invulnerable || this.enDash || this.estado.modoDios) return;
-    this.invulnerable = true;
-    AudioRetro.dano();
-    this.hitstop(42);
-    this.estado.vida = Math.max(0, this.estado.vida - cant);
-    this.actualizarHUD();
-    this.cameras.main.shake(180, 0.016);
-    this.tate.setTint(0xf56565).setVelocity(this.tate.x < srcX ? -280 : 280, -250);
-
-    if (this.estado.vida <= 0) {
-      if (this.estado.monedas > 0) {
-        this.estado.sombra = {
-          zona: this.zonaKey,
-          x: Phaser.Math.Clamp(this.tate.x, 120, this.MUNDO_W - 120),
-          y: Math.min(this.tate.y, 820),
-          monedas: this.estado.monedas
-        };
-        this.estado.monedas = 0;
-      }
-      this.estado.vida = this.estado.vidaMax;
-      guardarPartida(this.estado);
-      this.scene.start('MundoScene', { zona: 'michilandia', estado: this.estado });
-      return;
-    }
-    this.time.delayedCall(900, () => { this.invulnerable = false; this.tate.clearTint(); });
-  }
-
-  chispas(x, y, col, n) {
-    for (let i = 0; i < n; i++) {
-      const p = this.add.image(x, y, 'chispa').setTint(col).setDepth(20);
-      const a = Phaser.Math.FloatBetween(0, Math.PI * 2);
-      const d = Phaser.Math.Between(16, 52);
-      this.tweens.add({ targets: p, x: x + Math.cos(a) * d, y: y + Math.sin(a) * d, alpha: 0, duration: 280, onComplete: () => p.destroy() });
-    }
   }
 }
 
 // ==========================================
-// 9. ARENA FINAL + PELEA IMPOSIBLE
+// 9. ARENA FINAL — SERAFÍN
 // ==========================================
 class ArenaJefeScene extends Phaser.Scene {
   constructor() { super('ArenaJefeScene'); }
   preload() { generarRecursos(this); }
-
   init(data) {
     this.estado = data.estado || crearEstadoInicial();
     this.modoImposible = Boolean(data.modoImposible);
+  }
+
+  create() {
+    this.cameras.main.setBackgroundColor('#070b18');
+    AudioRetro.temaActual = 'serafin';
+    AudioRetro.faseJefe = 1;
+    this.W = 960;
+    this.H = 540;
+    this.SUELO_Y = 500;
+    this.tInicio = this.time.now;
+    this.fin = false;
+    this.comboPerfecto = 0;
+
+    this.plataformas = this.physics.add.staticGroup();
+    for (let x = 80; x <= this.W; x += 160) this.plataformas.create(x, 512, 'bloqueSuelo').setTint(0x63b3ed);
+    this.plataformas.create(240, 385, 'bloqueSuelo').setScale(0.8, 0.6).refreshBody();
+    this.plataformas.create(720, 385, 'bloqueSuelo').setScale(0.8, 0.6).refreshBody();
+    this.plataformas.create(480, 275, 'bloqueSuelo').setScale(0.9, 0.6).refreshBody();
+
+    this.tate = this.physics.add.sprite(190, 460, 'tate_0').setCollideWorldBounds(true);
+    this.tate.body.setSize(24, 32);
+    this.physics.add.collider(this.tate, this.plataformas);
+
+    this.mirandoDer = true;
+    this.puedeAtacar = true;
+    this.enDash = false;
+    this.puedeDash = true;
+    this.invulnerable = false;
+    this.saltosAire = 0;
+
+    this.jefe = this.physics.add.sprite(740, 220, 'serafin_0').setCollideWorldBounds(true);
+    this.jefe.body.setAllowGravity(false);
+    this.jefe.play('serafin_anim');
+    this.jefe.hpMax = this.modoImposible ? 2200 : 1450;
+    this.jefe.hp = this.jefe.hpMax;
+    this.jefe.fase = 1;
+    this.jefe.telegrafo = false;
+
+    this.proyJefe = this.physics.add.group({ allowGravity: false });
+    this.ondasJefe = this.physics.add.group({ allowGravity: false });
+    this.pilaresJefe = this.physics.add.group({ allowGravity: false });
+    this.rayos = this.physics.add.group({ allowGravity: false });
+
+    this.physics.add.overlap(this.tate, this.proyJefe, (t, p) => { p.destroy(); this.recibirDano(1, p.x); });
+    this.physics.add.overlap(this.tate, this.ondasJefe, (t, o) => { this.recibirDano(1, o.x); });
+    this.physics.add.overlap(this.tate, this.pilaresJefe, (t, pil) => { this.recibirDano(1, pil.x); });
+    this.physics.add.overlap(this.rayos, this.jefe, (r) => {
+      if (r.hit) return;
+      r.hit = true;
+      this.danarJefe(calcularDanoRayo(this.estado), true, 'magia');
+    });
+
+    this.cursors = this.input.keyboard.createCursorKeys();
+    this.keys = this.input.keyboard.addKeys({
+      W: 'W', A: 'A', S: 'S', D: 'D', SPACE: 'SPACE',
+      Z: 'Z', J: 'J', X: 'X', SHIFT: 'SHIFT', C: 'C', K: 'K'
+    });
+
+    this.txtHud = this.add.text(24, 16, '', { fontSize: '14px', fontStyle: 'bold', fill: '#f7fafc' });
+    this.barBg = this.add.rectangle(480, 48, 520, 14, 0x1a202c).setStrokeStyle(2, 0xf6e05e);
+    this.barFill = this.add.rectangle(224, 48, 512, 8, 0xf6e05e).setOrigin(0, 0.5);
+    this.txtAviso = this.add.text(480, 82, '', {
+      fontSize: '13px', fontStyle: 'bold', fill: '#f6e05e', stroke: '#000', strokeThickness: 3
+    }).setOrigin(0.5);
+
+    this.actualizarHUD();
+    this.time.delayedCall(900, () => this.iaJefe());
   }
 
   tieneCombinacionPerfecta() {
     return COMBINACION_IMPOSIBLE.every(id => tieneAmuleto(this.estado, id));
   }
 
-  create() {
-    this.input.addPointer(3);
-    this.cameras.main.setBackgroundColor(this.modoImposible ? '#120319' : '#060913');
-    this.cameras.main.fadeIn(400, 0, 0, 0);
-    AudioRetro.temaActual = 'serafin';
-    AudioRetro.faseJefe = 1;
-
-    this.SUELO_Y = 476;
-    recalcularVidaMax(this.estado, false);
-    this.estado.vida = this.estado.vidaMax;
-    this.estado.alma = Math.max(66, this.estado.alma);
-    this.mirandoDer = true;
-    this.puedeAtacar = true;
-    this.enDash = false;
-    this.puedeDash = true;
-    this.saltosAire = 0;
-    this.invulnerable = false;
-    this.tiempoCurando = 0;
-    this.coyote = 0;
-    this.jumpBuf = 0;
-    this.fin = false;
-    this.tInicio = this.time.now;
-    this.tactil = { izq: false, der: false, arr: false, abj: false, curar: false };
-    this.tactilActivo = !this.sys.game.device.os.desktop;
-    this.comboPerfecto = 0;
-
-    const bg = this.add.graphics();
-    bg.fillStyle(0x0d1322, 0.92);
-    for (let x = 110; x <= 850; x += 245) bg.fillRect(x - 24, 40, 48, 440);
-    bg.lineStyle(2, this.modoImposible ? 0xf56565 : 0xd69e2e, 0.45);
-    bg.strokeCircle(480, 220, 135);
-
-    this.plataformas = this.physics.add.staticGroup();
-    for (let x = 80; x <= 960; x += 160) this.plataformas.create(x, 512, 'bloqueSuelo').setTint(0xf6e05e);
-    this.plataformas.create(220, 355, 'bloqueSuelo').setScale(0.95, 0.75).refreshBody().setTint(0x63b3ed);
-    this.plataformas.create(740, 355, 'bloqueSuelo').setScale(0.95, 0.75).refreshBody().setTint(0x63b3ed);
-    this.plataformas.create(480, 260, 'bloqueSuelo').setScale(0.95, 0.75).refreshBody().setTint(0x63b3ed);
-
-    this.tate = this.physics.add.sprite(220, 440, 'tate_0');
-    this.tate.setCollideWorldBounds(true).body.setSize(24, 32);
-    this.tate.setDepth(8);
-
-    this.auraCura = this.add.circle(this.tate.x, this.tate.y, 26, 0xffffff, 0).setDepth(7);
-    this.espadaVis = this.add.sprite(this.tate.x, this.tate.y, 'espada_miaucero').setDepth(9).setVisible(false);
-    this.arcoVis = this.add.sprite(this.tate.x, this.tate.y, 'arcoCorte').setDepth(9).setVisible(false);
-
-    this.jefe = this.physics.add.sprite(740, 415, 'serafin_0');
-    this.jefe.play('serafin_anim');
-    this.jefe.setCollideWorldBounds(true).body.setSize(54, 76);
-    this.jefe.setDepth(7);
-    this.jefe.hp = this.modoImposible ? 2400 : 1800;
-    this.jefe.hpMax = this.jefe.hp;
-    this.jefe.fase = 1;
-    this.jefe.telegrafo = false;
-    this.jefe.aterrizando = false;
-
-    this.escudoVelo = this.add.circle(this.jefe.x, this.jefe.y, 64, 0x63b3ed, this.modoImposible ? 0.25 : 0)
-      .setStrokeStyle(3, 0xf56565, this.modoImposible ? 0.9 : 0).setDepth(7);
-
-    this.aura = this.add.circle(this.jefe.x, this.jefe.y, 70, 0xf6e05e, 0).setDepth(6);
-    this.proyJefe = this.physics.add.group({ allowGravity: false });
-    this.ondasJefe = this.physics.add.group({ allowGravity: false });
-    this.pilaresJefe = this.physics.add.group({ allowGravity: false });
-    this.rayosTate = this.physics.add.group({ allowGravity: false });
-    this.tormentasTate = this.physics.add.group({ allowGravity: false });
-
-    this.physics.add.collider(this.tate, this.plataformas);
-    this.physics.add.collider(this.jefe, this.plataformas, () => {
-      if (this.jefe.aterrizando && this.jefe.body.touching.down) {
-        this.jefe.aterrizando = false;
-        this.liberarOndas();
-      }
-    });
-
-    this.physics.add.overlap(this.tate, this.jefe, () => this.recibirDano(this.modoImposible ? 2 : 1, this.jefe.x));
-    this.physics.add.overlap(this.tate, this.proyJefe, (t, p) => {
-      if (this.enDash || this.invulnerable || this.estado.modoDios || this.fin) return;
-      p.destroy();
-      this.recibirDano(this.modoImposible ? 2 : 1, p.x);
-    });
-    this.physics.add.overlap(this.tate, this.ondasJefe, (t, o) => {
-      if (this.enDash || this.invulnerable || this.estado.modoDios || this.fin) return;
-      o.destroy();
-      this.recibirDano(this.modoImposible ? 2 : 1, o.x);
-    });
-    this.physics.add.overlap(this.tate, this.pilaresJefe, (t, pil) => {
-      if (this.enDash || this.invulnerable || this.estado.modoDios || this.fin) return;
-      this.recibirDano(this.modoImposible ? 2 : 1, pil.x);
-    });
-    this.physics.add.overlap(this.rayosTate, this.jefe, (r, j) => {
-      if (!r.hit) {
-        r.hit = true;
-        this.hitstop(45);
-        this.danarJefe(calcularDanoRayo(this.estado), true, 'magia');
-      }
-    });
-    this.physics.add.overlap(this.tormentasTate, this.jefe, (tor, j) => {
-      if (!tor.hit) {
-        tor.hit = true;
-        this.hitstop(55);
-        this.danarJefe(calcularDanoTormenta(this.estado), true, 'magia');
-      }
-    });
-
-    this.cursors = this.input.keyboard.createCursorKeys();
-    this.keys = this.input.keyboard.addKeys({
-      W: 'W', A: 'A', S: 'S', D: 'D', SPACE: 'SPACE',
-      Z: 'Z', J: 'J', X: 'X', SHIFT: 'SHIFT',
-      C: 'C', K: 'K', V: 'V', Q: 'Q', H: 'H', T: 'T', P: 'P', O: 'O', I: 'I'
-    });
-
-    this.add.image(34, 34, 'tate_0').setScale(0.85).setDepth(20);
-    this.txtHp = this.add.text(66, 12, '', { fontSize: '18px', fontStyle: 'bold', fill: '#f7fafc' }).setDepth(20);
-    this.add.rectangle(185, 42, 164, 12, 0x1a202c).setStrokeStyle(1, 0x4a5568).setDepth(20);
-    this.barAlma = this.add.rectangle(105, 42, 53, 8, 0x63b3ed).setOrigin(0, 0.5).setDepth(21);
-
-    const btnAudio = this.add.rectangle(912, 24, 62, 28, 0x1a202c).setInteractive({ useHandCursor: true }).setStrokeStyle(1, 0xf6e05e).setDepth(25);
-    this.txtAudio = this.add.text(912, 24, AudioRetro.mute ? '🔇 OFF' : '🔊 ON', { fontSize: '10px', fontStyle: 'bold', fill: '#f6e05e' }).setOrigin(0.5).setDepth(26);
-    btnAudio.on('pointerdown', () => this.txtAudio.setText(AudioRetro.alternarMute() ? '🔇 OFF' : '🔊 ON'));
-
-    this.add.text(480, 486, this.modoImposible ? '⚠️ SERAFÍN SUPREMO — JUICIO IMPOSIBLE' : 'SERAFÍN DE LA LLAMA AZUL — CUMBRE DEL JUICIO DIVINO', {
-      fontSize: '12px', fontStyle: 'bold', fill: this.modoImposible ? '#f56565' : '#f6e05e', stroke: '#000', strokeThickness: 3
-    }).setOrigin(0.5).setDepth(20);
-    this.add.rectangle(480, 506, 624, 14, 0x11151f).setStrokeStyle(2, 0xf6e05e).setDepth(20);
-    this.barJefe = this.add.rectangle(170, 506, 620, 10, 0xf6e05e).setOrigin(0, 0.5).setDepth(21);
-    this.txtFase = this.add.text(792, 486, 'FASE 1/4', { fontSize: '11px', fontStyle: 'bold', fill: '#63b3ed' }).setOrigin(1, 0.5).setDepth(20);
-
-    this.banner = this.add.text(480, 120, '', {
-      fontSize: '16px', fontStyle: 'bold', fill: '#f6e05e', stroke: '#000', strokeThickness: 4, align: 'center'
-    }).setOrigin(0.5).setDepth(25).setAlpha(0);
-
-    if (this.modoImposible && !this.tieneCombinacionPerfecta()) {
-      this.avisar('⛔ VELO IMPOSIBLE: Equipa Filo Astral + Chispa Arcana + Paso del Viento', '#f56565');
-    }
-
-    this.crearTactilArena();
-    this.actualizarHUD();
-    this.time.delayedCall(1000, () => this.iaJefe());
-  }
-
-  crearTactilArena() {
-    this.grupoTactil = this.add.container(0, 0).setDepth(40).setVisible(this.tactilActivo);
-    const btn = (x, y, r, txt, down, up) => {
-      const c = this.add.circle(x, y, r, 0x1a202c, 0.55).setStrokeStyle(2, 0xf6e05e, 0.7).setInteractive();
-      const l = this.add.text(x, y, txt, { fontSize: '10px', fontStyle: 'bold', fill: '#fff' }).setOrigin(0.5);
-      c.on('pointerdown', () => { AudioRetro.iniciar(); c.setAlpha(0.95); down(); });
-      c.on('pointerup', () => { c.setAlpha(0.55); if (up) up(); });
-      c.on('pointerout', () => { c.setAlpha(0.55); if (up) up(); });
-      this.grupoTactil.add([c, l]);
-    };
-    btn(58, 435, 28, '◀', () => this.tactil.izq = true, () => this.tactil.izq = false);
-    btn(132, 435, 28, '▶', () => this.tactil.der = true, () => this.tactil.der = false);
-    btn(95, 372, 24, '▲', () => this.tactil.arr = true, () => this.tactil.arr = false);
-    btn(95, 492, 22, '▼', () => this.tactil.abj = true, () => this.tactil.abj = false);
-
-    btn(892, 435, 30, 'SALTO', () => { this.jumpBuf = 120; });
-    btn(815, 445, 28, 'ESPADA', () => {
-      if (this.puedeAtacar && !this.enDash) {
-        let d = this.mirandoDer ? 'der' : 'izq';
-        if (this.tactil.arr) d = 'arr';
-        else if (this.tactil.abj && !this.tate.body.touching.down) d = 'abj';
-        this.atacar(d);
-      }
-    });
-    btn(892, 362, 24, 'DASH', () => { if (this.puedeDash && !this.enDash) this.ejecutarDash(); });
-    btn(822, 370, 24, 'RAYO', () => { if (!this.enDash && this.estado.alma >= 33) this.lanzarRayo(); });
-    btn(758, 370, 24, 'TORMENTA', () => { if (!this.enDash && this.estado.alma >= 66) this.lanzarTormenta(); });
-    btn(750, 445, 23, 'CURA', () => this.tactil.curar = true, () => this.tactil.curar = false);
+  avisar(txt, color = '#f6e05e') {
+    this.txtAviso.setText(txt).setColor(color);
   }
 
   actualizarHUD() {
-    this.txtHp.setText('♥ '.repeat(this.estado.vida) + '♡ '.repeat(Math.max(0, this.estado.vidaMax - this.estado.vida)) + (this.estado.modoDios ? ' [DIOS]' : ''));
-    this.barAlma.width = Math.max(0, (this.estado.alma / 100) * 160);
-    this.barJefe.width = Math.max(0, (this.jefe.hp / this.jefe.hpMax) * 620);
-    const extraTxt = this.modoImposible ? ` | COMBO: ${this.comboPerfecto}/3` : '';
-    this.txtFase.setText(`FASE ${this.jefe.fase}/4 (${this.jefe.hp} HP)${extraTxt}`);
-  }
-
-  avisar(txt, col = '#f6e05e') {
-    this.banner.setText(txt).setFill(col).setAlpha(1);
-    this.tweens.killTweensOf(this.banner);
-    this.tweens.add({ targets: this.banner, alpha: 0, delay: 1400, duration: 500 });
+    this.txtHud.setText(`♥ ${this.estado.vida}/${this.estado.vidaMax}   ⚡ Alma ${this.estado.alma}`);
+    this.barFill.width = Math.max(0, (this.jefe.hp / this.jefe.hpMax) * 512);
   }
 
   hitstop(ms) {
-    if (this.physics.world.isPaused) return;
     this.physics.world.pause();
-    setTimeout(() => { if (this.scene && this.scene.isActive()) this.physics.world.resume(); }, ms);
-  }
-
-  ejecutarDash() {
-    this.enDash = true;
-    this.puedeDash = false;
-    AudioRetro.dash();
-    const velDash = tieneAmuleto(this.estado, 'pasoViento') ? 860 : 740;
-    const cdDash = tieneAmuleto(this.estado, 'pasoViento') ? 420 : 720;
-    this.tate.setAlpha(0.55).setTint(0x63b3ed);
-    this.tate.body.setGravityY(0);
-    this.tate.setVelocity(this.mirandoDer ? velDash : -velDash, 0);
-    this.time.delayedCall(175, () => {
-      this.enDash = false;
-      this.tate.setAlpha(1);
-      if (!this.invulnerable) this.tate.clearTint();
-      this.tate.setVelocityX(0);
+    this.time.delayedCall(ms, () => {
+      if (this.physics && this.physics.world) this.physics.world.resume();
     });
-    this.time.delayedCall(cdDash, () => { this.puedeDash = true; });
-  }
-
-  lanzarRayo() {
-    this.estado.alma -= 33;
-    this.actualizarHUD();
-    AudioRetro.hechizo();
-    const d = this.mirandoDer ? 1 : -1;
-    const r = this.rayosTate.create(this.tate.x + d * 38, this.tate.y, 'rayoTate');
-    r.setFlipX(!this.mirandoDer).setVelocityX(d * 880);
-    r.hit = false;
-    this.time.delayedCall(1200, () => { if (r.active) r.destroy(); });
-  }
-
-  lanzarTormenta() {
-    this.estado.alma -= 66;
-    this.actualizarHUD();
-    AudioRetro.tormenta();
-    this.cameras.main.shake(170, 0.016);
-    const tObj = this.tormentasTate.create(this.tate.x, this.tate.y - 10, 'tormentaAlma').setScale(1.8);
-    tObj.hit = false;
-    this.tweens.add({ targets: tObj, scale: 2.8, alpha: 0, duration: 360, onComplete: () => tObj.destroy() });
-  }
-
-  update(time, delta) {
-    if (this.fin) return;
-
-    if (esCreador()) {
-      if (Phaser.Input.Keyboard.JustDown(this.keys.P)) {
-        this.estado.modoDios = !this.estado.modoDios;
-        this.estado.vida = this.estado.vidaMax;
-        this.estado.alma = 100;
-        this.actualizarHUD();
-        this.avisar(this.estado.modoDios ? '🛠️ MODO DIOS ACTIVADO' : '🛠️ MODO DIOS DESACTIVADO', '#68d391');
-      }
-      if (Phaser.Input.Keyboard.JustDown(this.keys.O)) this.danarJefe(450, true, 'magia');
-      if (Phaser.Input.Keyboard.JustDown(this.keys.I)) this.danarJefe(this.jefe.hp, true, 'magia');
-    }
-
-    if (Phaser.Input.Keyboard.JustDown(this.keys.T)) {
-      this.tactilActivo = !this.tactilActivo;
-      this.grupoTactil.setVisible(this.tactilActivo);
-    }
-
-    this.aura.setPosition(this.jefe.x, this.jefe.y);
-    this.auraCura.setPosition(this.tate.x, this.tate.y);
-    this.escudoVelo.setPosition(this.jefe.x, this.jefe.y);
-
-    const izq = this.cursors.left.isDown || this.keys.A.isDown || this.tactil.izq;
-    const der = this.cursors.right.isDown || this.keys.D.isDown || this.tactil.der;
-    const arr = this.cursors.up.isDown || this.keys.W.isDown || this.tactil.arr;
-    const abj = this.cursors.down.isDown || this.keys.S.isDown || this.tactil.abj;
-    const jumpDown = Phaser.Input.Keyboard.JustDown(this.cursors.up) || Phaser.Input.Keyboard.JustDown(this.keys.W) || Phaser.Input.Keyboard.JustDown(this.keys.SPACE);
-    const jumpUp = Phaser.Input.Keyboard.JustUp(this.cursors.up) || Phaser.Input.Keyboard.JustUp(this.keys.W) || Phaser.Input.Keyboard.JustUp(this.keys.SPACE);
-    const suelo = this.tate.body.touching.down;
-
-    if (suelo) { this.coyote = 110; this.saltosAire = 0; }
-    else { this.coyote = Math.max(0, this.coyote - delta); }
-    this.jumpBuf = jumpDown ? 120 : Math.max(0, this.jumpBuf - delta);
-
-    const velCura = tieneAmuleto(this.estado, 'corazonMiaucero') ? 1300 : 1000;
-    if ((this.keys.Q.isDown || this.keys.H.isDown || this.tactil.curar) && suelo && !this.enDash && this.estado.alma >= 33 && this.estado.vida < this.estado.vidaMax) {
-      this.tate.setVelocityX(0);
-      this.tiempoCurando += delta;
-      const pct = Math.min(1, this.tiempoCurando / velCura);
-      this.auraCura.setAlpha(0.25 + pct * 0.45).setScale(0.6 + pct * 0.7);
-      if (this.tiempoCurando >= velCura) {
-        this.tiempoCurando = 0;
-        this.auraCura.setAlpha(0);
-        this.estado.alma -= 33;
-        this.estado.vida++;
-        AudioRetro.curar();
-        this.actualizarHUD();
-      }
-      return;
-    } else {
-      this.tiempoCurando = 0;
-      this.auraCura.setAlpha(0);
-    }
-
-    if ((Phaser.Input.Keyboard.JustDown(this.keys.X) || Phaser.Input.Keyboard.JustDown(this.keys.SHIFT)) && this.puedeDash && !this.enDash) {
-      this.ejecutarDash();
-    }
-
-    if (!this.enDash) {
-      if (izq) {
-        this.tate.setVelocityX(-320);
-        this.mirandoDer = false;
-        this.tate.setFlipX(true);
-        if (suelo) this.tate.play('tate_caminar', true);
-      } else if (der) {
-        this.tate.setVelocityX(320);
-        this.mirandoDer = true;
-        this.tate.setFlipX(false);
-        if (suelo) this.tate.play('tate_caminar', true);
-      } else {
-        this.tate.setVelocityX(0);
-        if (suelo) { this.tate.stop(); this.tate.setTexture('tate_0'); }
-      }
-      if (!suelo) { this.tate.stop(); this.tate.setTexture('tate_jump'); }
-
-      if (this.jumpBuf > 0) {
-        if (this.coyote > 0) {
-          this.jumpBuf = 0; this.coyote = 0; AudioRetro.salto(); this.tate.setVelocityY(-700);
-        } else if (this.estado.habilidades.dobleSalto && this.saltosAire < 1) {
-          this.jumpBuf = 0; this.saltosAire++; AudioRetro.salto(); this.tate.setVelocityY(-645);
-        }
-      }
-      if (jumpUp && this.tate.body.velocity.y < -220) {
-        this.tate.setVelocityY(this.tate.body.velocity.y * 0.48);
-      }
-      this.tate.body.setGravityY(this.tate.body.velocity.y > 0 ? 540 : 0);
-    }
-
-    if ((Phaser.Input.Keyboard.JustDown(this.keys.Z) || Phaser.Input.Keyboard.JustDown(this.keys.J)) && this.puedeAtacar && !this.enDash) {
-      let d = this.mirandoDer ? 'der' : 'izq';
-      if (arr) d = 'arr';
-      else if (abj && !suelo) d = 'abj';
-      this.atacar(d);
-    }
-
-    if ((Phaser.Input.Keyboard.JustDown(this.keys.C) || Phaser.Input.Keyboard.JustDown(this.keys.K)) && !this.enDash && this.estado.alma >= 33) {
-      this.lanzarRayo();
-    }
-
-    if (Phaser.Input.Keyboard.JustDown(this.keys.V) && !this.enDash && this.estado.alma >= 66) {
-      this.lanzarTormenta();
-    }
-  }
-
-  atacar(dir) {
-    this.puedeAtacar = false;
-    AudioRetro.espada();
-    let hx = this.tate.x, hy = this.tate.y, ang = 0;
-    if (dir === 'der') { hx += 44; ang = 0; }
-    else if (dir === 'izq') { hx -= 44; ang = Math.PI; }
-    else if (dir === 'arr') { hy -= 46; ang = -Math.PI / 2; }
-    else if (dir === 'abj') { hy += 46; ang = Math.PI / 2; }
-
-    this.espadaVis.setPosition(hx, hy).setRotation(ang).setVisible(true);
-    this.arcoVis.setPosition(hx, hy).setRotation(ang).setVisible(true);
-
-    if (Phaser.Math.Distance.Between(hx, hy, this.jefe.x, this.jefe.y) < 88) {
-      AudioRetro.impacto();
-      this.hitstop(32);
-      const tipoGolpe = dir === 'abj' ? 'pogo' : 'espada';
-      this.danarJefe(calcularDanoEspada(this.estado), false, tipoGolpe);
-      const ganAlma = tieneAmuleto(this.estado, 'chispaArcana') ? 32 : 22;
-      this.estado.alma = Math.min(100, this.estado.alma + ganAlma);
-      this.actualizarHUD();
-      if (dir === 'abj') { AudioRetro.pogo(); this.tate.setVelocityY(-625); this.puedeDash = true; }
-      else this.tate.setVelocityX(dir === 'der' ? -175 : (dir === 'izq' ? 175 : 0));
-    }
-
-    const limpiar = (grp) => {
-      grp.children.iterate(o => {
-        if (!o || !o.active) return;
-        if (Phaser.Math.Distance.Between(hx, hy, o.x, o.y) < 62) {
-          o.destroy();
-          if (dir === 'abj') { AudioRetro.pogo(); this.tate.setVelocityY(-625); this.puedeDash = true; }
-        }
-      });
-    };
-    limpiar(this.proyJefe);
-    limpiar(this.ondasJefe);
-
-    this.time.delayedCall(115, () => { this.espadaVis.setVisible(false); this.arcoVis.setVisible(false); });
-    this.time.delayedCall(210, () => { this.puedeAtacar = true; });
   }
 
   iaJefe() {
     if (this.fin || !this.jefe.active) return;
-    const map = {
-      1: ['embestida', 'salto'],
-      2: ['embestida', 'salto', 'lluvia'],
-      3: ['embestida', 'salto', 'lluvia', 'nova'],
-      4: ['embestida', 'salto', 'nova', 'pilares']
-    };
-    const pat = Phaser.Utils.Array.GetRandom(map[this.jefe.fase]);
+    const modo = Phaser.Math.Between(1, 3);
     this.jefe.telegrafo = true;
-    const d = this.tate.x < this.jefe.x ? -1 : 1;
-    this.jefe.setFlipX(d < 0);
-
+    this.jefe.setTint(0x63b3ed);
     AudioRetro.telegrafo();
-    const cols = { embestida: 0xf56565, salto: 0xf6e05e, lluvia: 0x63b3ed, nova: 0xb794f4, pilares: 0xfefcbf };
-    this.jefe.setTint(cols[pat]);
-    this.aura.setFillStyle(cols[pat], 0.45).setScale(0.65);
-    this.tweens.add({ targets: this.aura, scale: 1.55, alpha: 0, duration: 580 });
 
-    let zonas = [];
-    if (pat === 'pilares') {
-      const ini = Phaser.Math.Between(110, 210);
-      for (let x = ini; x <= 860; x += 190) {
-        zonas.push(x);
-        const av = this.add.rectangle(x, 246, 44, 460, 0xfefcbf, 0.16).setDepth(3);
-        this.tweens.add({ targets: av, alpha: 0, duration: 590, onComplete: () => av.destroy() });
-      }
-    }
-
-    this.time.delayedCall(600, () => {
+    this.time.delayedCall(380, () => {
       if (this.fin || !this.jefe.active) return;
       this.jefe.telegrafo = false;
       this.jefe.clearTint();
 
-      if (pat === 'embestida') {
-        this.jefe.setVelocityX(d * (520 + this.jefe.fase * 45));
-        this.time.delayedCall(680, () => { if (this.jefe.active) this.jefe.setVelocityX(0); this.sigAtaque(); });
-      } else if (pat === 'salto') {
-        this.jefe.aterrizando = true;
-        this.jefe.setVelocity(d * 210, -760);
-        this.time.delayedCall(1220, () => { if (this.jefe.active) this.jefe.setVelocityX(0); this.sigAtaque(); });
-      } else if (pat === 'lluvia') {
-        const hueco = Phaser.Math.Between(170, 790);
-        for (let x = 75; x <= 885; x += 110) {
-          if (Math.abs(x - hueco) < 100) continue;
-          const l = this.proyJefe.create(x, 30, 'lanzaCielo').setVelocityY(360 + this.jefe.fase * 25);
-          this.time.delayedCall(2200, () => { if (l.active) l.destroy(); });
+      if (modo === 1) {
+        const cant = this.jefe.fase >= 3 ? 3 : 1;
+        for (let i = 0; i < cant; i++) {
+          const lanza = this.proyJefe.create(this.jefe.x, this.jefe.y + 18, 'lanzaCielo');
+          const ang = Phaser.Math.Angle.Between(this.jefe.x, this.jefe.y + 18, this.tate.x, this.tate.y) + (i - Math.floor(cant / 2)) * 0.22;
+          lanza.setRotation(ang + Math.PI / 2);
+          this.physics.velocityFromRotation(ang, this.modoImposible ? 390 : 300, lanza.body.velocity);
+          this.time.delayedCall(2600, () => { if (lanza.active) lanza.destroy(); });
         }
-        this.time.delayedCall(960, () => this.sigAtaque());
-      } else if (pat === 'nova') {
-        this.jefe.setPosition(480, 305).setVelocity(0, 0);
-        for (let i = 0; i < 12; i++) {
-          const a = (Math.PI * 2 / 12) * i;
-          const o = this.proyJefe.create(this.jefe.x, this.jefe.y, 'orbeAzul');
-          this.physics.velocityFromRotation(a, 295, o.body.velocity);
-          this.time.delayedCall(2600, () => { if (o.active) o.destroy(); });
-        }
-        this.time.delayedCall(1050, () => this.sigAtaque());
-      } else if (pat === 'pilares') {
+      } else if (modo === 2) {
+        this.liberarOndas();
+      } else {
         AudioRetro.pilar();
-        this.cameras.main.shake(180, 0.015);
-        zonas.forEach(px => {
-          const p = this.pilaresJefe.create(px, 246, 'pilarDivino');
-          this.time.delayedCall(340, () => { if (p.active) p.destroy(); });
-        });
-        this.time.delayedCall(820, () => this.sigAtaque());
+        const pil = this.pilaresJefe.create(this.tate.x, 270, 'pilarDivino');
+        this.time.delayedCall(420, () => { if (pil.active) pil.destroy(); });
       }
+      this.sigAtaque();
     });
   }
 
@@ -2060,7 +1580,6 @@ class ArenaJefeScene extends Phaser.Scene {
 
   danarJefe(dmg, fuerte, tipoGolpe = 'espada') {
     if (this.fin) return;
-
     let danoFinal = dmg;
     if (this.modoImposible && !this.estado.modoDios) {
       if (!this.tieneCombinacionPerfecta()) {
@@ -2099,49 +1618,118 @@ class ArenaJefeScene extends Phaser.Scene {
       this.jefe.fase = 2; AudioRetro.faseJefe = 2; AudioRetro.faseUp();
       this.avisar('⚡ FASE 2: LLAMA AZUL DESATADA', '#63b3ed');
     } else if (this.jefe.fase === 2 && this.jefe.hp <= f3) {
-      this.jefe.fase = 3; AudioRetro.faseJefe = 3; AudioRetro.faseUp();
-      this.avisar('🔮 FASE 3: NOVA CELESTIAL', '#b794f4');
-    } else if (this.jefe.fase === 3 && this.jefe.hp <= f4) {
-      this.jefe.fase = 4; AudioRetro.faseJefe = 4; AudioRetro.faseUp();
-      this.avisar('🔥 FASE 4: ASCENSIÓN DEL JUICIO FINAL', '#f56565');
-    }
-
-    this.actualizarHUD();
-    if (this.jefe.hp <= 0) this.terminar(true);
-  }
-
-  recibirDano(cant, srcX) {
-    if (this.invulnerable || this.enDash || this.estado.modoDios || this.fin) return;
-    this.invulnerable = true;
-    this.comboPerfecto = 0;
-    AudioRetro.dano();
-    this.hitstop(50);
-    this.estado.vida = Math.max(0, this.estado.vida - cant);
-    this.actualizarHUD();
-    this.cameras.main.shake(200, 0.018);
-    this.tate.setTint(0xf56565).setVelocity(this.tate.x < srcX ? -320 : 320, -280);
-
-    if (this.estado.vida <= 0) { this.terminar(false); return; }
-    this.time.delayedCall(950, () => { this.invulnerable = false; this.tate.clearTint(); });
-  }
-
-  terminar(victoria) {
-    this.fin = true;
-    const segs = Math.max(1, Math.round((this.time.now - this.tInicio) / 1000));
-    this.proyJefe.clear(true, true);
-    this.ondasJefe.clear(true, true);
-    this.pilaresJefe.clear(true, true);
-    if (victoria) {
-      const prev = localStorage.getItem(BEST_TIME_KEY);
-      if (!prev || segs < parseInt(prev, 10)) localStorage.setItem(BEST_TIME_KEY, String(segs));
-      AudioRetro.faseUp();
-      this.jefe.destroy();
-    }
-    this.time.delayedCall(1100, () => this.scene.start('EscenaResultado', { victoria, segs, estado: this.estado, modoImposible: this.modoImposible }));
-  }
+      this.jefe.fase = 
+3; AudioRetro.faseJefe = 3; AudioRetro.faseUp();
+this.avisar('🔮 FASE 3: NOVA CELESTIAL', '#b794f4');
+} else if (this.jefe.fase === 3 && this.jefe.hp <= f4) {
+this.jefe.fase = 4; AudioRetro.faseJefe = 4; AudioRetro.faseUp();
+this.avisar('🔥 FASE 4: ASCENSIÓN DEL JUICIO FINAL', '#f56565');
 }
-
-// ==========================================
+this.actualizarHUD();
+if (this.jefe.hp <= 0) this.terminar(true);
+}
+recibirDano(cant, srcX) {
+if (this.invulnerable || this.enDash || this.estado.modoDios || this.fin) return;
+this.invulnerable = true;
+this.comboPerfecto = 0;
+AudioRetro.dano();
+this.hitstop(50);
+this.estado.vida = Math.max(0, this.estado.vida - cant);
+this.actualizarHUD();
+this.cameras.main.shake(200, 0.018);
+this.tate.setTint(0xf56565).setVelocity(this.tate.x < srcX ? -320 : 320, -280);
+if (this.estado.vida <= 0) { this.terminar(false); return; }
+this.time.delayedCall(950, () => { this.invulnerable = false; this.tate.clearTint(); });
+}
+terminar(victoria) {
+this.fin = true;
+const segs = Math.max(1, Math.round((this.time.now - this.tInicio) / 1000));
+this.proyJefe.clear(true, true);
+this.ondasJefe.clear(true, true);
+this.pilaresJefe.clear(true, true);
+this.estado.vida = this.estado.vidaMax;
+guardarPartida(this.estado);
+if (victoria) {
+const prev = localStorage.getItem(BEST_TIME_KEY);
+if (!prev || segs < parseInt(prev, 10)) localStorage.setItem(BEST_TIME_KEY, String(segs));
+AudioRetro.faseUp();
+this.jefe.destroy();
+}
+this.time.delayedCall(1100, () => this.scene.start('EscenaResultado', { victoria, segs, estado: this.estado, modoImposible: this.modoImposible }));
+}
+update(time) {
+if (this.fin) return;
+const izq = this.cursors.left.isDown || this.keys.A.isDown;
+const der = this.cursors.right.isDown || this.keys.D.isDown;
+const abajo = this.cursors.down.isDown || this.keys.S.isDown;
+const enSuelo = this.tate.body.blocked.down || this.tate.body.touching.down;
+if (enSuelo) this.saltosAire = 0;
+if (!this.enDash) {
+if (izq && !der) {
+this.tate.setVelocityX(-300);
+this.mirandoDer = false;
+this.tate.setFlipX(true);
+} else if (der && !izq) {
+this.tate.setVelocityX(300);
+this.mirandoDer = true;
+this.tate.setFlipX(false);
+} else {
+this.tate.setVelocityX(0);
+}
+}
+if (Phaser.Input.Keyboard.JustDown(this.cursors.up) || Phaser.Input.Keyboard.JustDown(this.keys.W) || Phaser.Input.Keyboard.JustDown(this.keys.SPACE)) {
+if (enSuelo) {
+this.tate.setVelocityY(-540);
+AudioRetro.salto();
+} else if ((this.estado.habilidades.dobleSalto || this.estado.modoDios) && this.saltosAire < 1) {
+this.tate.setVelocityY(-490);
+this.saltosAire++;
+AudioRetro.salto();
+}
+}
+if ((Phaser.Input.Keyboard.JustDown(this.keys.X) || Phaser.Input.Keyboard.JustDown(this.keys.SHIFT)) && (this.estado.habilidades.dash || this.estado.modoDios) && this.puedeDash && !this.enDash) {
+this.enDash = true;
+this.puedeDash = false;
+this.invulnerable = true;
+AudioRetro.dash();
+const vel = tieneAmuleto(this.estado, 'pasoViento') ? 740 : 580;
+this.tate.body.setAllowGravity(false);
+this.tate.setVelocity((this.mirandoDer ? 1 : -1) * vel, 0);
+this.time.delayedCall(170, () => { this.enDash = false; this.tate.body.setAllowGravity(true); this.tate.setVelocityX(0); });
+this.time.delayedCall(tieneAmuleto(this.estado, 'pasoViento') ? 420 : 680, () => { this.puedeDash = true; this.invulnerable = false; });
+}
+if ((Phaser.Input.Keyboard.JustDown(this.keys.Z) || Phaser.Input.Keyboard.JustDown(this.keys.J)) && this.puedeAtacar) {
+this.puedeAtacar = false;
+AudioRetro.espada();
+if (Phaser.Math.Distance.Between(this.tate.x, this.tate.y, this.jefe.x, this.jefe.y) < 130) {
+const extraAlma = tieneAmuleto(this.estado, 'chispaArcana') ? 22 : 12;
+this.estado.alma = Math.min(100, this.estado.alma + extraAlma);
+const esPogo = abajo && !enSuelo && (this.estado.habilidades.pogo || this.estado.modoDios);
+if (esPogo) {
+this.tate.setVelocityY(-460);
+this.saltosAire = 1;
+AudioRetro.pogo();
+}
+this.danarJefe(calcularDanoEspada(this.estado), false, esPogo ? 'pogo' : 'espada');
+}
+this.time.delayedCall(220, () => { this.puedeAtacar = true; });
+}
+if ((Phaser.Input.Keyboard.JustDown(this.keys.C) || Phaser.Input.Keyboard.JustDown(this.keys.K)) && (this.estado.habilidades.rayo || this.estado.modoDios) && this.estado.alma >= 33) {
+this.estado.alma -= 33;
+AudioRetro.hechizo();
+const dir = this.jefe.x >= this.tate.x ? 1 : -1;
+const r = this.rayos.create(this.tate.x + dir * 48, this.tate.y, 'rayoTate');
+r.setVelocityX(dir * 680);
+r.hit = false;
+this.time.delayedCall(900, () => { if (r.active) r.destroy(); });
+this.actualizarHUD();
+}
+if (this.jefe.active) {
+this.jefe.x = 480 + Math.cos(time * 0.0014) * 260;
+this.jefe.y = 205 + Math.sin(time * 0.0024) * 45;
+}}
+}
+  // ==========================================
 // 10. ESCENA DE RESULTADO FINAL
 // ==========================================
 class EscenaResultado extends Phaser.Scene {
