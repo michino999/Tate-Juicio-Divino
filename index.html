@@ -1605,6 +1605,7 @@ class ArenaJefeScene extends Phaser.Scene {
     this.tactil = { izq: false, der: false, arr: false, abj: false, curar: false };
     this.tactilActivo = !this.sys.game.device.os.desktop;
     this.comboPerfecto = 0;
+    this.ultimoGolpeCombo = 0;
 
     const bg = this.add.graphics();
     bg.fillStyle(0x0d1322, 0.92);
@@ -1921,19 +1922,22 @@ class ArenaJefeScene extends Phaser.Scene {
     this.puedeAtacar = false;
     AudioRetro.espada();
     const tieneFilo = tieneAmuleto(this.estado, 'filoAstral');
-    const escArco = tieneFilo ? 1.3 : 1.0;
-    const alcanceHit = tieneFilo ? 104 : 88;
+    const escArco = tieneFilo ? 1.35 : 1.05;
+    const alcanceHit = tieneFilo ? 124 : 108;
 
     let hx = this.tate.x, hy = this.tate.y, ang = 0;
-    if (dir === 'der') { hx += 44; ang = 0; }
-    else if (dir === 'izq') { hx -= 44; ang = Math.PI; }
-    else if (dir === 'arr') { hy -= 46; ang = -Math.PI / 2; }
-    else if (dir === 'abj') { hy += 46; ang = Math.PI / 2; }
+    if (dir === 'der') { hx += 46; ang = 0; }
+    else if (dir === 'izq') { hx -= 46; ang = Math.PI; }
+    else if (dir === 'arr') { hy -= 48; ang = -Math.PI / 2; }
+    else if (dir === 'abj') { hy += 48; ang = Math.PI / 2; }
 
     this.espadaVis.setPosition(hx, hy).setRotation(ang).setScale(escArco).setVisible(true);
     this.arcoVis.setPosition(hx, hy).setRotation(ang).setScale(escArco).setVisible(true);
 
-    if (Phaser.Math.Distance.Between(hx, hy, this.jefe.x, this.jefe.y) < alcanceHit) {
+    const distJefe = Phaser.Math.Distance.Between(hx, hy, this.jefe.x, this.jefe.y);
+    const distCuerpo = Phaser.Math.Distance.Between(this.tate.x, this.tate.y, this.jefe.x, this.jefe.y);
+
+    if (distJefe < alcanceHit || (dir === 'abj' && distCuerpo < alcanceHit + 18)) {
       AudioRetro.impacto();
       this.hitstop(32);
       const tipoGolpe = dir === 'abj' ? 'pogo' : 'espada';
@@ -1948,7 +1952,7 @@ class ArenaJefeScene extends Phaser.Scene {
     const limpiar = (grp) => {
       grp.children.iterate(o => {
         if (!o || !o.active) return;
-        if (Phaser.Math.Distance.Between(hx, hy, o.x, o.y) < 62) {
+        if (Phaser.Math.Distance.Between(hx, hy, o.x, o.y) < 68) {
           o.destroy();
           if (dir === 'abj') { AudioRetro.pogo(); this.tate.setVelocityY(-625); this.puedeDash = true; }
         }
@@ -1958,7 +1962,7 @@ class ArenaJefeScene extends Phaser.Scene {
     limpiar(this.ondasJefe);
 
     this.time.delayedCall(115, () => { this.espadaVis.setVisible(false); this.arcoVis.setVisible(false); });
-    this.time.delayedCall(210, () => { this.puedeAtacar = true; });
+    this.time.delayedCall(200, () => { this.puedeAtacar = true; });
   }
 
   iaJefe() {
@@ -2051,25 +2055,34 @@ class ArenaJefeScene extends Phaser.Scene {
     let danoFinal = dmg;
     if (this.modoImposible && !this.estado.modoDios) {
       if (!this.tieneCombinacionPerfecta()) {
-        this.avisar('⛔ Velo Imposible: Necesitas Filo Astral + Chispa Arcana + Paso del Viento', '#f56565');
+        this.avisar('⛔ Velo Imposible: Equipa Filo Astral + Chispa Arcana + Paso del Viento', '#f56565');
         return;
       }
+
+      const ahora = this.time.now;
+      if (this.ultimoGolpeCombo && ahora - this.ultimoGolpeCombo > 2800) {
+        this.comboPerfecto = 0;
+      }
+
       const esperado = ['espada', 'pogo', 'magia'][this.comboPerfecto];
-      if (tipoGolpe === esperado) {
+      const golpeNormalizado = tipoGolpe === 'pogo' && esperado === 'espada' ? 'espada' : tipoGolpe;
+
+      if (golpeNormalizado === esperado || tipoGolpe === esperado) {
+        this.ultimoGolpeCombo = ahora;
         this.comboPerfecto++;
         if (this.comboPerfecto >= 3) {
           this.comboPerfecto = 0;
+          this.ultimoGolpeCombo = 0;
           danoFinal = Math.round(dmg * 2.4);
           AudioRetro.faseUp();
-          this.avisar('⚡ ¡COMBINACIÓN PERFECTA COMPLETADA! GOLPE DEVASTADOR', '#68d391');
+          this.avisar('⚡ ¡COMBO IMPOSIBLE 3/3! GOLPE DEVASTADOR', '#68d391');
         } else {
-          danoFinal = Math.round(dmg * 0.35);
-          this.avisar(`✦ Paso ${this.comboPerfecto}/3 (${tipoGolpe.toUpperCase()})`, '#90cdf4');
+          danoFinal = Math.round(dmg * 0.75);
+          this.avisar(`✦ Paso ${this.comboPerfecto}/3 validado`, '#90cdf4');
         }
       } else {
-        this.comboPerfecto = 0;
-        danoFinal = 1;
-        this.avisar(`✖ Secuencia rota (se esperaba ${esperado.toUpperCase()})`, '#f56565');
+        danoFinal = Math.round(dmg * 0.45);
+        this.avisar(`⚠️ Golpe parcial (busca ${esperado.toUpperCase()} para el 3/3)`, '#f6e05e');
       }
     }
 
@@ -2100,7 +2113,7 @@ class ArenaJefeScene extends Phaser.Scene {
   recibirDano(cant, srcX) {
     if (this.invulnerable || this.enDash || this.estado.modoDios || this.fin) return;
     this.invulnerable = true;
-    this.comboPerfecto = 0;
+    this.comboPerfecto = Math.max(0, this.comboPerfecto - 1);
     AudioRetro.dano();
     this.hitstop(50);
     this.estado.vida = Math.max(0, this.estado.vida - cant);
