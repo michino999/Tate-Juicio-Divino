@@ -537,7 +537,7 @@ const ZONAS = {
     corto: 'EL ABISMO',
     nombre: 'EL ABISMO DEL MIAU (SELLO 1/4)',
     bg: '#070614', tint: 0x805ad5, jefe: 'GUARDIÁN DEL ABISMO', spriteJefe: 'jefe_abismo',
-    color: 0xb794f4, hp: 420, idx: 0,
+    color: 0xb794f4, hp: 750, idx: 0,
     premioHab: 'dash', premioNombre: 'DASH SOMBRÍO [X]', sig: 'michiferno', ant: 'michilandia',
     plats: [
       gxy(8, 18), gxy(14, 15), gxy(20, 12), gxy(27, 15),
@@ -549,7 +549,7 @@ const ZONAS = {
     corto: 'MICHIFERNO',
     nombre: 'MICHIFERNO — FORJA ÍGNEA (SELLO 2/4)',
     bg: '#1c0707', tint: 0xf56565, jefe: 'GUARDIÁN DE LAS CENIZAS', spriteJefe: 'jefe_cenizas',
-    color: 0xf56565, hp: 520, idx: 1,
+    color: 0xf56565, hp: 950, idx: 1,
     premioHab: 'pogo', premioNombre: 'REBOTES DE POGO [↓ + Z]', sig: 'escalera', ant: 'abismo',
     plats: [
       gxy(8, 18), gxy(13, 16), gxy(19, 18), gxy(25, 15),
@@ -561,7 +561,7 @@ const ZONAS = {
     corto: 'ESCALERA',
     nombre: 'ESCALERA AL CIELO (SELLO 3/4)',
     bg: '#091526', tint: 0x63b3ed, jefe: 'GUARDIÁN DE LAS NUBES', spriteJefe: 'jefe_nubes',
-    color: 0x63b3ed, hp: 620, idx: 2,
+    color: 0x63b3ed, hp: 1150, idx: 2,
     premioHab: 'rayo', premioNombre: 'RAYO ASTRAL [C] + TORMENTA [V]', sig: 'cielo', ant: 'michiferno',
     plats: [
       gxy(8, 18), gxy(13, 15), gxy(18, 12), gxy(24, 9),
@@ -573,7 +573,7 @@ const ZONAS = {
     corto: 'CIELO',
     nombre: 'CIELO — CUMBRE DEL JUICIO (SELLO 4/4)',
     bg: '#151207', tint: 0xf6e05e, jefe: 'GUARDIÁN CELESTIAL', spriteJefe: 'jefe_celestial',
-    color: 0xf6e05e, hp: 720, idx: 3,
+    color: 0xf6e05e, hp: 1350, idx: 3,
     premioHab: 'dobleSalto', premioNombre: 'ALAS CELESTIALES (DOBLE SALTO)', sig: null, ant: 'escalera',
     plats: [
       gxy(9, 18), gxy(15, 14), gxy(22, 10), gxy(29, 7),
@@ -1626,7 +1626,7 @@ class ArenaJefeScene extends Phaser.Scene {
     this.jefe.play('serafin_anim');
     this.jefe.setCollideWorldBounds(true).body.setSize(72, 92);
     this.jefe.setDepth(7);
-    this.jefe.hp = this.modoImposible ? 1750 : 1400;
+    this.jefe.hp = this.modoImposible ? 3400 : 2600;
     this.jefe.hpMax = this.jefe.hp;
     this.jefe.fase = 1;
     this.jefe.telegrafo = false;
@@ -1823,7 +1823,6 @@ class ArenaJefeScene extends Phaser.Scene {
       this.grupoTactil.setVisible(this.tactilActivo);
     }
 
-    // Respaldo de colisión para magia (garantiza que Rayo y Tormenta siempre registren)
     if (this.jefe && this.jefe.active) {
       this.rayosTate.children.iterate(r => {
         if (!r || !r.active || r.hit) return;
