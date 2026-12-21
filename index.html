@@ -1,9 +1,3 @@
-¡Listo! Aquí tienes el `index.html` completo con:
-- **Guardianes de zona con más HP:** `750` (Abismo), `950` (Michiferno), `1150` (Escalera) y `1350` (Cielo).
-- **Serafín con más HP:** `2600` en modo normal y `3400` en **Juicio Imposible**, sin patrón obligatorio ni bloqueo por amuletos, y con respaldo de colisión para que **Rayo** y **Tormenta** siempre impacten.
-- **Plano cuadriculado en `[Tab]`** y **menú de amuletos en `[B]`** conservados.
-
-```html
 <!DOCTYPE html>
 <html lang="es">
 <head>
@@ -39,10 +33,10 @@
 // ==========================================
 // 1. ACCESO DE CREADOR POR HASH SHA-256
 // ==========================================
-const DEV_KEY = 'tate_dev_session_v6';
+const DEV_KEY = 'tate_dev_session_v7';
 const DEV_HASH = 'c882d068f619645218a9729c9d209b4e1320d75243b2476a0b4a62f8c6c28b42';
-const SAVE_KEY = 'tate_juicio_save_v6';
-const BEST_TIME_KEY = 'tate_juicio_best_time_v6';
+const SAVE_KEY = 'tate_juicio_save_v7';
+const BEST_TIME_KEY = 'tate_juicio_best_time_v7';
 
 (async function verificarAccesoHash() {
   const p = new URLSearchParams(window.location.search);
@@ -62,7 +56,7 @@ function esCreador() {
 }
 
 // ==========================================
-// 2. AMULETOS, MAGIA Y GUARDADO
+// 2. AMULETOS, MAGIA Y GUARDADO BLINDADO
 // ==========================================
 const AMULETOS_INFO = {
   filoAstral: {
@@ -111,23 +105,30 @@ function crearEstadoInicial() {
   };
 }
 
+function sanearEstado(st) {
+  const base = crearEstadoInicial();
+  const res = {
+    ...base,
+    ...(st || {}),
+    habilidades: { ...base.habilidades, ...((st && st.habilidades) || {}) },
+    atajos: { ...base.atajos, ...((st && st.atajos) || {}) },
+    mapas: { ...base.mapas, ...((st && st.mapas) || {}) },
+    amuletosEquipados: Array.isArray(st && st.amuletosEquipados) ? st.amuletosEquipados : base.amuletosEquipados,
+    guardianesMuertos: (st && st.guardianesMuertos) || {}
+  };
+  res.ranurasMax = 3;
+  res.nivelEspada = Number.isFinite(res.nivelEspada) ? Phaser.Math.Clamp(Math.round(res.nivelEspada), 1, 10) : 1;
+  res.monedas = Number.isFinite(res.monedas) ? Math.max(0, Math.round(res.monedas)) : 0;
+  res.alma = Number.isFinite(res.alma) ? Phaser.Math.Clamp(Math.round(res.alma), 0, 100) : 100;
+  recalcularVidaMax(res, false);
+  return res;
+}
+
 function cargarPartida() {
   try {
     const raw = localStorage.getItem(SAVE_KEY);
     if (!raw) return null;
-    const base = crearEstadoInicial();
-    const parsed = JSON.parse(raw);
-    const merged = {
-      ...base,
-      ...parsed,
-      habilidades: { ...base.habilidades, ...(parsed.habilidades || {}) },
-      atajos: { ...base.atajos, ...(parsed.atajos || {}) },
-      mapas: { ...base.mapas, ...(parsed.mapas || {}) },
-      amuletosEquipados: Array.isArray(parsed.amuletosEquipados) ? parsed.amuletosEquipados : base.amuletosEquipados,
-      guardianesMuertos: parsed.guardianesMuertos || {}
-    };
-    recalcularVidaMax(merged, false);
-    return merged;
+    return sanearEstado(JSON.parse(raw));
   } catch (e) {
     return null;
   }
@@ -135,23 +136,26 @@ function cargarPartida() {
 
 function guardarPartida(estado) {
   try {
-    const copia = { ...estado, modoDios: false };
-    localStorage.setItem(SAVE_KEY, JSON.stringify(copia));
+    const limpio = sanearEstado(estado);
+    limpio.modoDios = false;
+    localStorage.setItem(SAVE_KEY, JSON.stringify(limpio));
   } catch (e) {}
 }
 
 function tieneAmuleto(estado, id) {
-  return estado.amuletosEquipados.includes(id);
+  return Array.isArray(estado.amuletosEquipados) && estado.amuletosEquipados.includes(id);
 }
 
 function recalcularVidaMax(estado, curarExtra = true) {
   const extra = tieneAmuleto(estado, 'corazonMiaucero') ? 2 : 0;
-  const anteriorMax = estado.vidaMax || 8;
+  const anteriorMax = Number.isFinite(estado.vidaMax) ? Phaser.Math.Clamp(estado.vidaMax, 8, 12) : 8;
   estado.vidaMax = 8 + extra;
+  const vidaActual = Number.isFinite(estado.vida) ? Math.round(estado.vida) : estado.vidaMax;
   if (curarExtra && estado.vidaMax > anteriorMax) {
-    estado.vida = Math.min(estado.vidaMax, estado.vida + (estado.vidaMax - anteriorMax));
+    estado.vida = Phaser.Math.Clamp(vidaActual + (estado.vidaMax - anteriorMax), 1, estado.vidaMax);
+  } else {
+    estado.vida = Phaser.Math.Clamp(vidaActual, 1, estado.vidaMax);
   }
-  estado.vida = Math.min(estado.vida, estado.vidaMax);
 }
 
 function calcularDanoEspada(estado) {
@@ -674,11 +678,10 @@ class MundoScene extends Phaser.Scene {
 
   init(data) {
     this.zonaKey = data.zona || 'michilandia';
-    this.estado = data.estado || crearEstadoInicial();
+    this.estado = sanearEstado(data.estado);
     this.estado.zonaActual = this.zonaKey;
     this.spawnDer = data.spawnDer || false;
     this.spawnXCustom = data.spawnX || null;
-    recalcularVidaMax(this.estado, false);
     guardarPartida(this.estado);
   }
 
@@ -928,7 +931,7 @@ class MundoScene extends Phaser.Scene {
     fix(this.add.image(30, 30, 'tate_0').setScale(0.8));
     this.txtHp = fix(this.add.text(58, 10, '', { fontSize: '16px', fontStyle: 'bold', fill: '#f7fafc' }));
     fix(this.add.rectangle(165, 37, 144, 10, 0x1a202c).setStrokeStyle(1, 0x4a5568));
-    this.barAlma = fix(this.add.rectangle(95, 37, 46, 6, 0x63b3ed).setOrigin(0, 0.5));
+    this.barAlma = fix(this.add.rectangle(95, 37, 140, 6, 0x63b3ed).setOrigin(0, 0.5));
     this.txtStats = fix(this.add.text(58, 50, '', { fontSize: '11px', fill: '#f6e05e' }));
 
     fix(this.add.text(480, 14, cfg.nombre, {
@@ -1116,10 +1119,17 @@ class MundoScene extends Phaser.Scene {
 
   actualizarHUD() {
     const s = this.estado;
-    const totalMuertos = Object.keys(s.guardianesMuertos).length;
+    const vMax = Phaser.Math.Clamp(Number.isFinite(s.vidaMax) ? Math.round(s.vidaMax) : 8, 1, 14);
+    const vCur = Phaser.Math.Clamp(Number.isFinite(s.vida) ? Math.round(s.vida) : vMax, 0, vMax);
+    const almaCur = Phaser.Math.Clamp(Number.isFinite(s.alma) ? Math.round(s.alma) : 0, 0, 100);
+    s.vidaMax = vMax;
+    s.vida = vCur;
+    s.alma = almaCur;
+
+    const totalMuertos = Object.keys(s.guardianesMuertos || {}).length;
     const sellosTxt = s.sellos.map(ok => ok ? '✦' : '✧').join('');
-    this.txtHp.setText('♥'.repeat(s.vida) + '♡'.repeat(Math.max(0, s.vidaMax - s.vida)) + (s.modoDios ? ' [DIOS]' : ''));
-    this.barAlma.width = Math.max(0, (s.alma / 100) * 140);
+    this.txtHp.setText('♥'.repeat(vCur) + '♡'.repeat(vMax - vCur) + (s.modoDios ? ' [DIOS]' : ''));
+    this.barAlma.width = (almaCur / 100) * 140;
     this.txtStats.setText(`🪙 ${s.monedas} | ⚔️ Nv.${s.nivelEspada} (${calcularDanoEspada(s)}) | Sellos: ${sellosTxt} | ${totalMuertos}/40`);
   }
 
@@ -1571,14 +1581,14 @@ class MundoScene extends Phaser.Scene {
 }
 
 // ==========================================
-// 9. ARENA FINAL (SIN PATRÓN + MÁS VIDA + MAGIA FIABLE)
+// 9. ARENA FINAL (SIN PATRÓN + MÁS HP AL SERAFÍN + MAGIA FIABLE)
 // ==========================================
 class ArenaJefeScene extends Phaser.Scene {
   constructor() { super('ArenaJefeScene'); }
   preload() { generarRecursos(this); }
 
   init(data) {
-    this.estado = data.estado || crearEstadoInicial();
+    this.estado = sanearEstado(data.estado);
     this.modoImposible = Boolean(data.modoImposible);
   }
 
@@ -1590,7 +1600,6 @@ class ArenaJefeScene extends Phaser.Scene {
     AudioRetro.faseJefe = 1;
 
     this.SUELO_Y = 476;
-    recalcularVidaMax(this.estado, false);
     this.vidaArenaMax = this.estado.vidaMax + (this.modoImposible ? 4 : 2);
     this.estado.vida = this.vidaArenaMax;
     this.estado.alma = 100;
@@ -1695,7 +1704,7 @@ class ArenaJefeScene extends Phaser.Scene {
     this.add.image(34, 34, 'tate_0').setScale(0.85).setDepth(20);
     this.txtHp = this.add.text(66, 12, '', { fontSize: '18px', fontStyle: 'bold', fill: '#f7fafc' }).setDepth(20);
     this.add.rectangle(185, 42, 164, 12, 0x1a202c).setStrokeStyle(1, 0x4a5568).setDepth(20);
-    this.barAlma = this.add.rectangle(105, 42, 53, 8, 0x63b3ed).setOrigin(0, 0.5).setDepth(21);
+    this.barAlma = this.add.rectangle(105, 42, 160, 8, 0x63b3ed).setOrigin(0, 0.5).setDepth(21);
 
     const btnAudio = this.add.rectangle(912, 24, 62, 28, 0x1a202c).setInteractive({ useHandCursor: true }).setStrokeStyle(1, 0xf6e05e).setDepth(25);
     this.txtAudio = this.add.text(912, 24, AudioRetro.mute ? '🔇 OFF' : '🔊 ON', { fontSize: '10px', fontStyle: 'bold', fill: '#f6e05e' }).setOrigin(0.5).setDepth(26);
@@ -1748,8 +1757,15 @@ class ArenaJefeScene extends Phaser.Scene {
   }
 
   actualizarHUD() {
-    this.txtHp.setText('♥ '.repeat(this.estado.vida) + '♡ '.repeat(Math.max(0, this.vidaArenaMax - this.estado.vida)) + (this.estado.modoDios ? ' [DIOS]' : ''));
-    this.barAlma.width = Math.max(0, (this.estado.alma / 100) * 160);
+    const vMax = Phaser.Math.Clamp(Number.isFinite(this.vidaArenaMax) ? Math.round(this.vidaArenaMax) : 10, 1, 16);
+    const vCur = Phaser.Math.Clamp(Number.isFinite(this.estado.vida) ? Math.round(this.estado.vida) : vMax, 0, vMax);
+    const almaCur = Phaser.Math.Clamp(Number.isFinite(this.estado.alma) ? Math.round(this.estado.alma) : 0, 0, 100);
+    this.vidaArenaMax = vMax;
+    this.estado.vida = vCur;
+    this.estado.alma = almaCur;
+
+    this.txtHp.setText('♥'.repeat(vCur) + '♡'.repeat(vMax - vCur) + (this.estado.modoDios ? ' [DIOS]' : ''));
+    this.barAlma.width = (almaCur / 100) * 160;
     this.barJefe.width = Math.max(0, (this.jefe.hp / this.jefe.hpMax) * 620);
     this.txtFase.setText(`FASE ${this.jefe.fase}/4 (${this.jefe.hp} HP)`);
   }
@@ -2128,7 +2144,7 @@ class EscenaResultado extends Phaser.Scene {
   init(data) {
     this.victoria = data.victoria;
     this.segs = data.segs || 0;
-    this.estado = data.estado || crearEstadoInicial();
+    this.estado = sanearEstado(data.estado);
     this.modoImposible = Boolean(data.modoImposible);
   }
 
@@ -2194,4 +2210,3 @@ new Phaser.Game({
 </script>
 </body>
 </html>
-```
