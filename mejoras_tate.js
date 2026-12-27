@@ -1,4 +1,3 @@
-// MEJORAS DE TATE: pegar la etiqueta <script src="mejoras_tate.js"></script> antes de </body>
 // ---------- 1. MAPA NUEVO ----------
 const MAPA = {
   michilandia: { p: [[8,18],[13,15],[18,12],[27,18],[32,15],[40,18],[44,15],[48,12],[54,15]], h: [], plumas: [[18,12],[48,12]] },
@@ -20,6 +19,14 @@ calcularDanoEspada = (e) => Math.round(danoBase(e) * (1 + 0.08 * juicio + 0.03 *
 // Arregla la curación infinita al quitar y poner el Corazón Miaucero
 const vidaBase = recalcularVidaMax;
 recalcularVidaMax = (e, curar = true) => vidaBase(e, curar && e.vida >= e.vidaMax);
+
+// Conserva las plumas al guardar y cargar partida
+const sanearBase = sanearEstado;
+sanearEstado = (st) => {
+  const r = sanearBase(st);
+  r.plumas = Array.isArray(st && st.plumas) ? st.plumas : [];
+  return r;
+};
 
 // ---------- 3. PODERES NUEVOS: REFLEJO [F] Y ECO DE BLANCO [G] ----------
 function prepararPoderes(s) {
