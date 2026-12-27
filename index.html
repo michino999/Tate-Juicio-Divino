@@ -28,7 +28,6 @@
     }
   </style>
 </head>
- <script src="mejoras_tate.js"></script>
 <body>
 <script>
 // ==========================================
@@ -628,7 +627,7 @@ class EscenaInicio extends Phaser.Scene {
 
     this.add.text(480, 336, [
       'Mover: [←/→/A/D] • Saltar: [↑/W/Espacio] • Espada: [Z/J] • Rayo: [C] • Tormenta: [V] • Amuletos: [B]',
-      'Curar: [Mantener Q/H] • Mapa: [Tab] • Sin patrón obligatorio en el Juicio Imposible.'
+      'Reflejo: [F] • Eco de Blanco: [G] • Curar: [Mantener Q/H] • Mapa: [Tab]'
     ].join('\n'), {
       fontSize: '11.5px', fill: '#cbd5e0', align: 'center', lineSpacing: 7
     }).setOrigin(0.5);
@@ -1582,7 +1581,7 @@ class MundoScene extends Phaser.Scene {
 }
 
 // ==========================================
-// 9. ARENA FINAL (SIN PATRÓN + MÁS HP AL SERAFÍN + MAGIA FIABLE)
+// 9. ARENA FINAL (SERAFÍN)
 // ==========================================
 class ArenaJefeScene extends Phaser.Scene {
   constructor() { super('ArenaJefeScene'); }
@@ -2209,5 +2208,6 @@ new Phaser.Game({
   scene: [EscenaInicio, MundoScene, ArenaJefeScene, EscenaResultado]
 });
 </script>
+<script src="mejoras_tate.js"></script>
 </body>
 </html>
